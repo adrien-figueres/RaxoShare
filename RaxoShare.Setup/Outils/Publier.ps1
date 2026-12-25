@@ -1,11 +1,13 @@
 ﻿# Construit, vérifie et publie une version de RaxoShare sur GitHub. Appelé par build.cmd, à la racine.
 #
-#   build.cmd                 build suivant (0.17.1 devient 0.17.2)
-#   build.cmd mineure         mineure suivante (0.17.1 devient 0.18.0)
-#   build.cmd majeure         majeure suivante (0.17.1 devient 1.0.0)
-#   build.cmd 0.17.1          version précise, au moins égale à l'actuelle et jamais publiée
+#   build.cmd                 build suivant (01.000.01 devient 01.000.02, et 01.000.99 devient 01.001.01)
+#   build.cmd mineure         mineure suivante (01.000.05 devient 01.001.01)
+#   build.cmd majeure         majeure suivante (01.004.05 devient 02.000.01)
+#   build.cmd 1.2.1           version précise, au moins égale à l'actuelle et jamais publiée
 #   build.cmd reprendre       termine une publication interrompue après le commit (réseau coupé…)
 #   build.cmd -Essai          construit et teste la version actuelle, sans rien publier
+#
+# La première version publiée est 01.000.01. Le build va de 01 à 99.
 #
 # -Message "…" : texte du commit et de la release. -Oui : ne demande pas de confirmation.
 # Ne touche ni au serveur ni au launcher installés sur ce PC : c'est le rôle de Construire.ps1.
@@ -24,17 +26,24 @@ $solution = 'RaxoShare.slnx'
 $dossierReleases = "$racine\releases"
 $encodage = New-Object System.Text.UTF8Encoding($false)
 
+# Les versions antérieures n'ont jamais été publiées : la première publication passe directement à celle-ci.
+$premiereVersion = [version]'1.0.1'
+$mineureMaximale = 255
+$buildMaximal = 99
+
 $fichiersVersion = @(
     "$racine\Directory.Build.props",
     "$racine\compose.yaml",
     "$racine\README.md"
 )
 
-# RaxoShare-Serveur.msi n'y est pas : l'installateur du serveur le contient déjà.
+# RaxoShare-Serveur.msi sert aux mises à jour automatiques des serveurs (ReleasesGitHub.cs) : ne pas le renommer.
+# Chemins relatifs à la racine : gh prend un « # », comme celui de « C# WPF », pour le début d'un libellé.
 $fichiersPublies = @(
-    "$dossierReleases\RaxoShare-Launcher.msi",
-    "$dossierReleases\RaxoShare-Serveur-Setup.exe",
-    "$dossierReleases\RaxoShare.apk"
+    'releases\RaxoShare-Launcher.msi',
+    'releases\RaxoShare-Serveur-Setup.exe',
+    'releases\RaxoShare-Serveur.msi',
+    'releases\RaxoShare.apk'
 )
 
 # Git demande l'accès à gh, qui répond avec le compte propriétaire du dépôt (GH_TOKEN).
@@ -180,7 +189,32 @@ function Get-CurrentVersion
 
 function Format-Version([version]$version)
 {
-    return '{0:00}.{1:000}.{2:000}' -f $version.Major, $version.Minor, $version.Build
+    return '{0:00}.{1:000}.{2:00}' -f $version.Major, $version.Minor, $version.Build
+}
+
+function Get-NextMajor([version]$actuelle)
+{
+    return New-Object version(($actuelle.Major + 1), 0, 1)
+}
+
+function Get-NextMinor([version]$actuelle)
+{
+    if ($actuelle.Minor -ge $mineureMaximale)
+    {
+        return Get-NextMajor $actuelle
+    }
+
+    return New-Object version($actuelle.Major, ($actuelle.Minor + 1), 1)
+}
+
+function Get-NextBuild([version]$actuelle)
+{
+    if ($actuelle.Build -ge $buildMaximal)
+    {
+        return Get-NextMinor $actuelle
+    }
+
+    return New-Object version($actuelle.Major, $actuelle.Minor, ($actuelle.Build + 1))
 }
 
 function Get-NextVersion([version]$actuelle, $cible)
@@ -191,24 +225,29 @@ function Get-NextVersion([version]$actuelle, $cible)
     {
         '^build$'
         {
-            $suivante = New-Object version($actuelle.Major, $actuelle.Minor, ($actuelle.Build + 1))
+            $suivante = Get-NextBuild $actuelle
         }
         '^mineure$'
         {
-            $suivante = New-Object version($actuelle.Major, ($actuelle.Minor + 1), 0)
+            $suivante = Get-NextMinor $actuelle
         }
         '^majeure$'
         {
-            $suivante = New-Object version(($actuelle.Major + 1), 0, 0)
+            $suivante = Get-NextMajor $actuelle
         }
-        '^\d{1,2}\.\d{1,3}\.\d{1,3}$'
+        '^\d{1,2}\.\d{1,3}\.\d{1,2}$'
         {
             $suivante = [version]$cible
         }
         default
         {
-            throw "« $cible » n'est pas reconnu : build, mineure, majeure, reprendre ou une version comme 0.18.0."
+            throw "« $cible » n'est pas reconnu : build, mineure, majeure, reprendre ou une version comme 1.2.1."
         }
+    }
+
+    if ($actuelle -lt $premiereVersion -and $cible -match '^(build|mineure|majeure)$')
+    {
+        $suivante = $premiereVersion
     }
 
     if ($suivante -lt $actuelle)
@@ -216,9 +255,9 @@ function Get-NextVersion([version]$actuelle, $cible)
         throw "La version $suivante est plus ancienne que l'actuelle ($actuelle)."
     }
 
-    if ($suivante.Major -gt 99 -or $suivante.Minor -gt 255 -or $suivante.Build -gt 999)
+    if ($suivante.Major -gt 99 -or $suivante.Minor -gt $mineureMaximale -or $suivante.Build -lt 1 -or $suivante.Build -gt $buildMaximal)
     {
-        throw "La version $suivante dépasse la limite 99.255.999."
+        throw "Version $suivante refusée : 99.255.99 au plus, avec un build de 1 à 99."
     }
 
     return $suivante
@@ -386,7 +425,7 @@ function Publish-Version($affichee, $texte)
         else
         {
             Write-Step 'Release'
-            gh release create $etiquette @fichiersPublies --repo $depot --verify-tag --title "RaxoShare $affichee" --notes-file $fichierNotes
+            gh release create $etiquette @fichiersPublies --repo $depot --verify-tag --title "RaxoShare" --notes-file $fichierNotes
         }
 
         Assert-Success 'création de la release'
@@ -435,7 +474,7 @@ function Start-Publication
 
     if (-not $texte)
     {
-        $texte = "RaxoShare $affichee"
+        $texte = "RaxoShare"
     }
 
     foreach ($fichier in $fichiersVersion)

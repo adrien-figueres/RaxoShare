@@ -430,7 +430,9 @@ public sealed class GestionnaireJeux : IDisposable
     }
 
     // ---------- réglages des émulateurs ----------
-    /// <summary>Pose les réglages partagés, si l'émulateur n'a jamais été réglé sur ce PC.</summary>
+    /// <summary>
+    /// Pose les réglages partagés, si l'émulateur n'a jamais été réglé sur ce PC, puis les BIOS qui manquent.
+    /// </summary>
     async Task PoserReglagesAsync(Job tache, ParametresLancement lancement, CancellationToken annulation)
     {
         if (
@@ -442,19 +444,32 @@ public sealed class GestionnaireJeux : IDisposable
         }
 
         tache.Step = "Réglages de l'émulateur";
+        var executable = CheminLocal(PlaceEmulateur(lancement.EmulatorId), lancement.Exe);
 
         try
         {
-            EmulatorSettings.Write(
-                lancement.Exe,
-                CheminLocal(PlaceEmulateur(lancement.EmulatorId), lancement.Exe),
-                reglages.Files,
-                remplacer: false
-            );
+            EmulatorSettings.Write(lancement.Exe, executable, reglages.Files, remplacer: false);
+            await PoserBiosAsync(lancement.EmulatorId, lancement.Exe, executable, reglages.Bios, annulation);
         }
         catch (Exception erreur) when (erreur is IOException or UnauthorizedAccessException)
         {
             // Dossier protégé par Windows : le jeu s'installe quand même, avec les réglages d'origine de l'émulateur.
+        }
+    }
+
+    /// <summary>Télécharge les BIOS partagés absents de ce PC, même si l'émulateur y est déjà réglé.</summary>
+    async Task PoserBiosAsync(
+        string idEmulateur,
+        string programme,
+        string executable,
+        List<BiosPartage>? partages,
+        CancellationToken annulation
+    )
+    {
+        foreach (var bios in EmulatorSettings.MissingBios(programme, executable, partages))
+        {
+            var contenu = await _serveur.EmulatorBiosAsync(idEmulateur, bios.Bios.Sha256, annulation);
+            ReglagesEmulateurs.WriteBios(bios, contenu);
         }
     }
 
@@ -479,6 +494,10 @@ public sealed class GestionnaireJeux : IDisposable
     public List<FichierReglages> ReadSettings(InfosEmulateur emulateur) =>
         EmulatorSettings.Read(emulateur.Program ?? "", ProgrammeInstalle(emulateur));
 
+    /// <summary>BIOS de cet émulateur sur ce PC, à envoyer avec ses réglages.</summary>
+    public List<BiosLocal> ReadBios(InfosEmulateur emulateur) =>
+        EmulatorSettings.ReadBios(emulateur.Program ?? "", ProgrammeInstalle(emulateur));
+
     /// <summary>Remplace les réglages de ce PC par ceux du serveur, à la demande de l'utilisateur.</summary>
     public async Task TakeSettingsAsync(InfosEmulateur emulateur, CancellationToken annulation = default)
     {
@@ -500,6 +519,8 @@ public sealed class GestionnaireJeux : IDisposable
             () => EmulatorSettings.Write(emulateur.Program!, executable, reglages.Files, remplacer: true),
             annulation
         );
+
+        await PoserBiosAsync(emulateur.Id, emulateur.Program!, executable, reglages.Bios, annulation);
     }
 
     async Task CopierAsync(

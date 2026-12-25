@@ -53,6 +53,12 @@
                         Type="ownProcess" Start="auto" ErrorControl="normal" Account="NT AUTHORITY\LocalService">
           <util:ServiceConfig FirstFailureActionType="restart" SecondFailureActionType="restart" ThirdFailureActionType="none" RestartServiceDelayInSeconds="5" ResetPeriodInDays="1" />
         </ServiceInstall>
+        <!-- Installe les mises à jour, à la demande du serveur. LS, le compte du serveur, peut le démarrer et lire son état, rien de plus. -->
+        <ServiceInstall Id="MiseAJour" Name="RaxoShareMiseAJour" DisplayName="Mise à jour du serveur RaxoShare" Description="Installe les nouvelles versions du serveur RaxoShare publiées sur GitHub."
+                        Type="ownProcess" Start="demand" ErrorControl="normal" Account="LocalSystem" Arguments="--mise-a-jour">
+          <PermissionEx Sddl="D:(A;;CCLCSWRPWPDTLOCRRC;;;SY)(A;;CCDCLCSWRPWPDTLOCRSDRCWDWO;;;BA)(A;;CCLCSWLOCRRC;;;IU)(A;;LCRPLO;;;LS)" />
+        </ServiceInstall>
+        <ServiceControl Id="MiseAJour" Name="RaxoShareMiseAJour" Stop="both" Remove="uninstall" Wait="yes" />
         <ServiceControl Id="Service" Name="RaxoShareServer" Start="install" Stop="both" Remove="uninstall" Wait="yes" />
         <RegistryKey Root="HKLM" Key="SOFTWARE\RaxoShare\Serveur">
           <RegistryValue Name="Library" Type="string" Value="[LIBRARY]" />

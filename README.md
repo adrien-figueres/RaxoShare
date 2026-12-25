@@ -3,7 +3,7 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/version-00.017.01-ff7d55?style=flat-square" alt="Version 00.017.01">
+  <img src="https://img.shields.io/badge/version-01.000.01-ff7d55?style=flat-square" alt="Version 01.000.01">
   <img src="https://img.shields.io/badge/.NET-10-5a2740?style=flat-square&logo=dotnet&logoColor=white" alt=".NET 10">
   <img src="https://img.shields.io/badge/Launcher-Windows-5a2740?style=flat-square" alt="Launcher Windows">
   <img src="https://img.shields.io/badge/App-Android%2010+-5a2740?style=flat-square&logo=android&logoColor=white" alt="App Android 10 et plus">
@@ -37,6 +37,8 @@ flowchart LR
 ## 🚀 Installation du serveur
 
 **🪟 Windows** : lancez `RaxoShare-Serveur-Setup.exe` et suivez les étapes.
+
+Les nouvelles versions s'installent ensuite toutes seules, la nuit ; l'heure se règle dans le backoffice. Les launchers suivent la version du serveur.
 
 **🐳 Docker** : créez un fichier `.env` à la racine du projet :
 

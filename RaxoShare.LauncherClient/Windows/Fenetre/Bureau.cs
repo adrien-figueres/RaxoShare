@@ -881,15 +881,6 @@ sealed class Bureau : UserControl
         Run(async () =>
         {
             Notify("Téléchargement de la mise à jour…");
-
-            var fichier = Path.Combine(
-                Directory.CreateTempSubdirectory("RaxoShare-").FullName,
-                "RaxoShare-Launcher.msi"
-            );
-
-            await Session.Server.DownloadInstallerAsync(fichier);
-            // Le .msi remplace cette version, puis rouvre le launcher.
-            Process.Start("msiexec.exe", ["/i", fichier, "/passive", "RELAUNCH=1"]).Dispose();
-            _fenetre.QuitApp();
+            await _fenetre.InstallUpdateAsync(Session);
         });
 }

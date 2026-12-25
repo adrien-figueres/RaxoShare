@@ -138,6 +138,8 @@ async function statusPage()
         s.domainError && ['#/domain', 'Nom de domaine : ' + s.domainError],
         b.error && ['#/backups', 'Dernière sauvegarde : ' + b.error],
         !b.next && ['#/backups', 'La sauvegarde automatique est désactivée.'],
+        s.updateAvailable && ['#/server', `RaxoShare ${s.updateAvailable} est disponible.`],
+        s.updateError && ['#/server', 'Mise à jour : ' + s.updateError],
         s.restartNeeded && ['#/server', 'Un réglage réseau attend le redémarrage du serveur.'],
         ...s.disks
             .filter((d) => d.free < 10 * 1024 ** 3)
@@ -1366,9 +1368,105 @@ async function setupPage()
 }
 
 // ---------- serveur ----------
+/** Mises à jour publiées sur GitHub. Les launchers et l'app Android suivent la version du serveur. */
+function updatePanel(u)
+{
+    let enabled = u.plan.enabled;
+    let etat = "RaxoShare est à jour, ou aucune version plus récente n'a encore été vue.";
+    let conseil = "Le serveur s'arrête quelques instants. Les launchers et l'app Android se mettent ensuite à jour depuis lui.";
+
+    const hour = el(
+        'select',
+        {},
+        [...Array(24).keys()].map((h) => el('option', { value: h, textContent: `${h} h` })),
+    );
+
+    hour.value = u.plan.hour;
+
+    if (u.running)
+    {
+        etat = `Mise à jour en cours : ${u.step || 'démarrage'}…`;
+    }
+    else if (u.available)
+    {
+        etat = `RaxoShare ${u.available} est disponible.`;
+    }
+
+    if (!u.canInstall)
+    {
+        conseil =
+            'Ce serveur ne peut pas se mettre à jour lui-même. Avec Docker, récupérez la nouvelle version du projet, puis lancez « docker compose up -d --build ». Sinon, lancez le nouvel installateur.';
+    }
+
+    const save = guard(async (ev) =>
+    {
+        ev.preventDefault();
+        await api('/admin/updates', 'PUT', { enabled, hour: +hour.value });
+        toast('Mises à jour enregistrées.');
+        await route(true);
+    });
+
+    const form = el(
+        'form',
+        { className: 'panel form', onsubmit: save },
+        el('h2', { textContent: 'Mises à jour' }),
+        el('p', {}, el('strong', { textContent: etat })),
+        u.error && el('p', { className: 'bad', textContent: u.error }),
+        facts([
+            ['Version installée', u.version],
+            ['Dernière vérification', u.checked ? when(u.checked) : 'Pas encore faite'],
+            u.next && ['Installation prévue', new Date(u.next).toLocaleString('fr-FR', { dateStyle: 'long', timeStyle: 'short' })],
+        ]),
+        u.canInstall && check('Installer automatiquement', enabled, (e) => (enabled = e.target.checked)),
+        u.canInstall && field('Heure', hour),
+        el('p', { className: 'muted', textContent: conseil }),
+    );
+
+    if (!founder())
+    {
+        form.querySelectorAll('input, select').forEach((x) => (x.disabled = true));
+    }
+
+    form.append(
+        el(
+            'div',
+            { className: 'actions' },
+            founder() && u.canInstall && el('button', { className: 'btn', textContent: 'Enregistrer' }),
+            btn(
+                'Vérifier maintenant',
+                act('Vérification terminée.', () => api('/admin/updates/check', 'POST')),
+            ),
+            u.page &&
+                el('a', {
+                    className: 'btn',
+                    href: u.page,
+                    target: '_blank',
+                    rel: 'noreferrer',
+                    textContent: 'Voir les nouveautés',
+                }),
+            founder() &&
+                u.canInstall &&
+                u.available &&
+                !u.running &&
+                btn(
+                    'Installer maintenant',
+                    act(
+                        'Mise à jour lancée. Le serveur redémarrera tout seul.',
+                        () => api('/admin/updates/install', 'POST'),
+                        'Mettre à jour le serveur ? Les téléchargements en cours seront interrompus, puis reprendront.',
+                    ),
+                    true,
+                ),
+        ),
+    );
+
+    return form;
+}
+
 async function serverPage()
 {
     const s = state;
+    const updates = await api('/admin/updates');
 
     const save = (path, read, message) =>
         guard(async (ev) =>
@@ -1498,6 +1596,7 @@ async function serverPage()
             { className: 'deux' },
             identity,
             network,
+            updatePanel(updates),
             password,
             el(
                 'section',

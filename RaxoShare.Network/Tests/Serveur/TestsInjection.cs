@@ -58,6 +58,7 @@ public class TestsInjection
         "/api/admin/tools/{id}/check",
         "/api/admin/tools/{id}/install",
         "/api/admin/domain/retry",
+        "/api/admin/updates/check",
     ];
 
     /// <summary>Remplit tous les champs d'un formulaire : texte partout, ou null partout si texte est null.</summary>
@@ -134,6 +135,7 @@ public class TestsInjection
             $"--RAXO_LIBRARY={dossier}",
             $"--RAXO_PORT={port}",
             $"--RAXO_RELEASES={dossier}",
+            "--RAXO_MISES_A_JOUR=false",
         ]);
 
         await app.StartAsync();

@@ -1435,11 +1435,34 @@ const logout = guard(async () =>
     signedOut();
 });
 
+/** Vrai si le serveur propose une app plus récente. Les versions, de longueur fixe, se comparent comme du texte. */
+function appOutdated()
+{
+    const app = navigator.userAgent.match(/RaxoShareAndroid(?:\/([\d.]+))?/);
+
+    // Les premières apps ne donnaient pas leur version.
+    return Boolean(app && info.hasAndroid && (app[1] || '') < info.version);
+}
+
+const updateCard = () =>
+    appOutdated() &&
+    el(
+        'div',
+        { className: 'panel' },
+        el('h2', { textContent: `RaxoShare ${info.version} est disponible` }),
+        el('p', { className: 'muted', textContent: "Android vous demandera d'accepter l'installation." }),
+        el(
+            'div',
+            {},
+            el('a', { className: 'btn main', href: '/download/android', textContent: "Mettre à jour l'app" }),
+        ),
+    );
+
 async function settingsPage()
 {
     if (me.guest)
     {
-        return guestPage();
+        return [updateCard(), ...guestPage()];
     }
 
     const box = el('div', { className: 'form' });
@@ -1502,7 +1525,7 @@ async function settingsPage()
 
     box.prepend(sound);
     box.append(form, el('div', {}, btn("Changer d'utilisateur", logout)));
-    return [el('h1', { textContent: 'Réglages' }), box];
+    return [el('h1', { textContent: 'Réglages' }), updateCard(), box];
 }
 
 // ---------- navigation et actualisation ----------
@@ -1900,6 +1923,11 @@ async function start()
     renderStatus();
     await route(true);
     poll();
+
+    if (appOutdated())
+    {
+        toast("Une mise à jour de l'app est disponible dans les réglages.");
+    }
 }
 
 (async () =>

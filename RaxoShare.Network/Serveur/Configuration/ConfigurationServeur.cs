@@ -19,14 +19,19 @@ public sealed class ConfigurationServeur
     /// <summary>Port et TLS en service, lus au démarrage.</summary>
     public ReglagesReseau Network { get; }
 
+    /// <summary>Chemins réels des dossiers, à montrer à la place de ceux du conteneur Docker.</summary>
+    public CheminsHote CheminsHote { get; }
+
     public ConfigurationServeur(
         string donnees,
         string bibliotheque = "/library",
         int port = 8443,
         bool tls12 = false,
-        string? stockage = null
+        string? stockage = null,
+        CheminsHote? cheminsHote = null
     )
     {
+        CheminsHote = cheminsHote ?? CheminsHote.Aucun;
         _donnees = Path.GetFullPath(donnees);
         _racine = Path.GetFullPath(bibliotheque);
         _installes = new(port, tls12);
@@ -96,12 +101,13 @@ public sealed class ConfigurationServeur
     /// <summary>Dossier en service, ou une chaîne vide si cet emplacement facultatif n'est pas réglé.</summary>
     public string Place(string id) => Current.Places.GetValueOrDefault(id) ?? Default(id);
 
+    /// <summary>Emplacements à montrer dans le backoffice, avec leurs chemins réels.</summary>
     public List<InfosEmplacement> List() =>
         [
             .. Emplacements.All.Select(id => new InfosEmplacement(
                 id,
-                Place(id),
-                Default(id),
+                CheminsHote.VersHote(Place(id)),
+                CheminsHote.VersHote(Default(id)),
                 Current.Places.ContainsKey(id),
                 Emplacements.Written.Contains(id),
                 Probleme(id, Place(id))
@@ -116,7 +122,7 @@ public sealed class ConfigurationServeur
             throw new RefusException("Emplacement inconnu.", 404);
         }
 
-        chemin = (chemin ?? "").Trim().Trim('"');
+        chemin = CheminsHote.VersServeur((chemin ?? "").Trim().Trim('"'));
 
         if (!Path.IsPathFullyQualified(chemin))
         {
@@ -128,7 +134,7 @@ public sealed class ConfigurationServeur
             }
             else
             {
-                message = "Indiquez un chemin complet, par exemple /library/Jeux.";
+                message = "Indiquez un chemin complet, par exemple /srv/Jeux.";
             }
 
             throw new RefusException(message);
@@ -585,7 +591,7 @@ public sealed class ConfigurationServeur
     /// </summary>
     public string CheckShared(string? chemin)
     {
-        chemin = (chemin ?? "").Trim().Trim('"');
+        chemin = CheminsHote.VersServeur((chemin ?? "").Trim().Trim('"'));
 
         if (
             !Path.IsPathFullyQualified(chemin)
@@ -675,11 +681,20 @@ public sealed class ConfigurationServeur
         return relatif.Replace('\\', '/');
     }
 
-    /// <summary>Sous-dossiers d'un dossier du PC serveur ; les disques si path est vide.</summary>
-    public static ListeDossiers Browse(string? chemin)
+    /// <summary>
+    /// Sous-dossiers d'un dossier du PC serveur. Si path est vide : les disques, ou les dossiers donnés à Docker.
+    /// </summary>
+    public ListeDossiers Browse(string? chemin)
     {
+        var racines = CheminsHote.Racines;
+
         if (string.IsNullOrWhiteSpace(chemin))
         {
+            if (racines.Count > 0)
+            {
+                return ListerRacines(racines);
+            }
+
             if (!OperatingSystem.IsWindows())
             {
                 return Browse("/");
@@ -697,18 +712,38 @@ public sealed class ConfigurationServeur
             );
         }
 
+        chemin = CheminsHote.VersServeur(chemin.Trim());
+
         if (!Path.IsPathFullyQualified(chemin))
         {
             throw new RefusException("Chemin incomplet.");
         }
 
         var dossier = new DirectoryInfo(chemin);
+        var parent = dossier.Parent?.FullName;
+
+        if (parent is null)
+        {
+            if (OperatingSystem.IsWindows())
+            {
+                parent = "";
+            }
+        }
+        else if (racines.Count > 0 && (parent == "/" || racines.Contains(dossier.FullName)))
+        {
+            // Au-dessus, il n'y a que le système du conteneur : retour à la liste des dossiers donnés à Docker.
+            parent = "";
+        }
+        else
+        {
+            parent = CheminsHote.VersHote(parent);
+        }
 
         try
         {
             return new(
-                dossier.FullName,
-                dossier.Parent?.FullName ?? (OperatingSystem.IsWindows() ? "" : null),
+                CheminsHote.VersHote(dossier.FullName),
+                parent,
                 [
                     .. dossier
                         .EnumerateDirectories(
@@ -721,7 +756,10 @@ public sealed class ConfigurationServeur
                         )
                         .OrderBy(dossierCourant => dossierCourant.Name, StringComparer.CurrentCultureIgnoreCase)
                         .Take(2000)
-                        .Select(dossierCourant => new InfosDossier(dossierCourant.Name, dossierCourant.FullName)),
+                        .Select(dossierCourant => new InfosDossier(
+                            dossierCourant.Name,
+                            CheminsHote.VersHote(dossierCourant.FullName)
+                        )),
                 ]
             );
         }
@@ -729,5 +767,18 @@ public sealed class ConfigurationServeur
         {
             throw new RefusException("Le serveur ne peut pas lire ce dossier.");
         }
+    }
+
+    ListeDossiers ListerRacines(List<string> racines)
+    {
+        var dossiers = new List<InfosDossier>();
+
+        foreach (var racine in racines)
+        {
+            var cheminReel = CheminsHote.VersHote(racine);
+            dossiers.Add(new InfosDossier(cheminReel, cheminReel));
+        }
+
+        return new ListeDossiers("", null, dossiers);
     }
 }

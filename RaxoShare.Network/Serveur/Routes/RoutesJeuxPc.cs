@@ -30,7 +30,7 @@ public static class RoutesJeuxPc
             }
 
             return new(
-                config.Place(Emplacements.Games),
+                config.CheminsHote.VersHote(config.Place(Emplacements.Games)),
                 dossier.Scanning,
                 config.Current.FlatGames,
                 [

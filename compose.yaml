@@ -1,7 +1,7 @@
 name: raxoshare
 services:
   serveur:
-    image: raxoshare:00.017.001
+    image: raxoshare:01.000.01
     build: .
     container_name: raxoshare
     restart: unless-stopped
@@ -14,6 +14,10 @@ services:
       RAXO_TLS12: ${RAXO_TLS12:-false}
       # Répertoires créés depuis le backoffice.
       RAXO_STORAGE: /stockage
+      # Cherche les nouvelles versions sur GitHub et les annonce dans le backoffice, sans les installer.
+      RAXO_MISES_A_JOUR: ${RAXO_MISES_A_JOUR:-true}
+      # Vrais chemins des dossiers, montrés dans le backoffice. Docker Desktop les donne déjà sous Windows.
+      RAXO_CHEMINS: "/library=${RAXO_LIBRARY:?}|/jeux=${RAXO_JEUX:-${PWD:-.}/jeux}|/stockage=${RAXO_STORAGE:-${PWD:-.}/stockage}"
       # Fuseau de l'heure des sauvegardes automatiques.
       TZ: ${RAXO_TZ:-Europe/Paris}
     volumes:
@@ -23,7 +27,7 @@ services:
       - ${RAXO_LIBRARY:?}/Launchbox/Videos:/library/Launchbox/Videos:${RAXO_ACCES:-rw}
       - ${RAXO_LIBRARY:?}/Launchbox/Manuals:/library/Launchbox/Manuals:${RAXO_ACCES:-rw}
       - ${RAXO_LIBRARY:?}/Emulateurs:/library/Emulateurs:${RAXO_ACCES:-rw}
-      # Jeux PC rangés ailleurs : RAXO_JEUX dans .env, puis « /jeux » dans la page des dossiers partagés.
+      # Jeux PC rangés ailleurs : RAXO_JEUX dans .env, puis ce même dossier dans la page des dossiers partagés.
       - ${RAXO_JEUX:-./jeux}:/jeux:${RAXO_ACCES:-rw}
       - ./releases:/releases:ro
       - ${RAXO_STORAGE:-./stockage}:/stockage

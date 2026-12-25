@@ -26,6 +26,7 @@ public static class RoutesAdministration
         var config = services.GetRequiredService<ConfigurationServeur>();
         var bibliotheque = services.GetRequiredService<Bibliotheque>();
         var sauvegardes = services.GetRequiredService<ServiceSauvegardes>();
+        var misesAJour = services.GetRequiredService<ServiceMisesAJour>();
 
         var admin = api.MapGroup("/admin");
 
@@ -48,6 +49,7 @@ public static class RoutesAdministration
             }
 
             var voulu = config.WantedNetwork;
+            var miseAJour = misesAJour.Status;
 
             string hebergement;
 
@@ -101,7 +103,9 @@ public static class RoutesAdministration
                 depot.Reports(sessionDe(contexte)).Count,
                 administration.CanEditSettings,
                 services.GetRequiredService<ServiceDomaine>().Status.Error,
-                administration.Users.First(membre => membre.Id == sessionDe(contexte).UserId).Login
+                administration.Users.First(membre => membre.Id == sessionDe(contexte).UserId).Login,
+                miseAJour.Available,
+                miseAJour.Error
             );
         });
 
@@ -137,7 +141,7 @@ public static class RoutesAdministration
         admin.MapGet("/folders", (string? path, HttpContext contexte) =>
         {
             Fondateur(contexte);
-            return ConfigurationServeur.Browse(path);
+            return config.Browse(path);
         });
 
         // ---------- réseau ----------
@@ -427,6 +431,36 @@ public static class RoutesAdministration
             return Results.NoContent();
         });
 
+        // ---------- mises à jour ----------
+        admin.MapGet("/updates", (HttpContext contexte) =>
+        {
+            depot.Require(sessionDe(contexte), Roles.Admin);
+            return misesAJour.Status;
+        });
+
+        admin.MapPut("/updates", (PlanMiseAJour plan, HttpContext contexte) =>
+        {
+            Fondateur(contexte);
+            misesAJour.SetPlan(plan);
+            depot.Note(sessionDe(contexte), "a réglé les mises à jour automatiques");
+            return Results.NoContent();
+        });
+
+        admin.MapPost("/updates/check", async (HttpContext contexte) =>
+        {
+            depot.Require(sessionDe(contexte), Roles.Admin);
+            await misesAJour.CheckAsync(contexte.RequestAborted);
+            return misesAJour.Status;
+        });
+
+        admin.MapPost("/updates/install", (HttpContext contexte) =>
+        {
+            Fondateur(contexte);
+            misesAJour.Install();
+            depot.Note(sessionDe(contexte), "a lancé la mise à jour du serveur");
+            return Results.NoContent();
+        });
+
         // ---------- communauté ----------
         admin.MapGet("/community", (HttpContext contexte) => depot.CommunityAdmin(sessionDe(contexte)));
 
@@ -543,6 +577,11 @@ public static class RoutesAdministration
 
         foreach (var chemin in Emplacements.All.Select(config.Place).Where(cheminCourant => cheminCourant != ""))
         {
+            if (config.CheminsHote.EstIntermediaire(chemin))
+            {
+                continue;
+            }
+
             try
             {
                 var disque = new DriveInfo(OperatingSystem.IsWindows() ? Path.GetPathRoot(chemin)! : chemin);
@@ -560,7 +599,7 @@ public static class RoutesAdministration
                     })
                 )
                 {
-                    liste.Add(new(disque.Name, disque.AvailableFreeSpace, disque.TotalSize));
+                    liste.Add(new(config.CheminsHote.Disque(disque.Name), disque.AvailableFreeSpace, disque.TotalSize));
                 }
             }
             catch (Exception erreur) when (erreur is IOException or ArgumentException or UnauthorizedAccessException)

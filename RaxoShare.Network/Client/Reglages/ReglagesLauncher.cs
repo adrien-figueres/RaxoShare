@@ -28,6 +28,12 @@ public sealed record ReglagesLauncher(
     /// <summary>Envoyer les réglages des émulateurs de ce PC dès qu'ils changent (administrateurs).</summary>
     public bool ShareEmulators { get; init; }
 
+    /// <summary>Installer les nouvelles versions quand la fenêtre est fermée et qu'aucun jeu ne tourne.</summary>
+    public bool AutoUpdate { get; init; } = true;
+
+    /// <summary>Dernière version installée d'office : en cas d'échec, elle n'est pas retentée en boucle.</summary>
+    public string? AutoUpdateTried { get; init; }
+
     [JsonIgnore]
     public RepertoiresLocaux Paths => new(Folder, Folders);
 

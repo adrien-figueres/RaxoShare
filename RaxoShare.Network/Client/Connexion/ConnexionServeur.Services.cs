@@ -82,14 +82,37 @@ public sealed partial class ConnexionServeur
         string id,
         List<FichierReglages> fichiers,
         bool automatique = false,
-        CancellationToken annulation = default
+        CancellationToken annulation = default,
+        List<BiosPartage>? bios = null
     ) =>
         PublierAsync(
             CheminReglages(id) + (automatique ? "?auto=true" : ""),
-            new DemandeReglagesEmulateur(fichiers),
+            new DemandeReglagesEmulateur(fichiers, bios),
             annulation,
             HttpMethod.Put
         );
+
+    static string CheminDuBios(string id, string empreinte) =>
+        $"{CheminReglages(id)}/bios/{Uri.EscapeDataString(empreinte)}";
+
+    public Task<byte[]> EmulatorBiosAsync(string id, string empreinte, CancellationToken annulation = default) =>
+        LireOctetsAsync(CheminDuBios(id, empreinte), annulation);
+
+    /// <summary>Envoie un BIOS. Il n'est distribué qu'une fois cité par ShareEmulatorSettingsAsync.</summary>
+    public async Task SendEmulatorBiosAsync(
+        string id,
+        string empreinte,
+        byte[] contenu,
+        CancellationToken annulation = default
+    )
+    {
+        using var requete = new HttpRequestMessage(HttpMethod.Put, CheminDuBios(id, empreinte))
+        {
+            Content = new ByteArrayContent(contenu),
+        };
+
+        using var reponse = await EnvoyerAsync(requete, TimeSpan.FromMinutes(2), annulation);
+    }
 
     public Task RemoveEmulatorSettingsAsync(string id, CancellationToken annulation = default) =>
         SupprimerAsync(CheminReglages(id), annulation);

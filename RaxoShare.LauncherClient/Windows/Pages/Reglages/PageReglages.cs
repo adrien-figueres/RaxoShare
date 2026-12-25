@@ -164,7 +164,11 @@ sealed class PageReglages(Bureau bureau) : Page(bureau)
                     16,
                     Ui.Title("Ce PC"),
                     Ui.Text($"Connecté à {S.Settings.Server}", 16),
-                    Ui.Text($"Launcher {version}", 16, Ui.Mut)
+                    Ui.Text($"Launcher {version}", 16, Ui.Mut),
+                    Ui.Switch("Installer les mises à jour automatiquement", S.Settings.AutoUpdate, valeur =>
+                        S.Save(S.Settings with { AutoUpdate = valeur })
+                    ),
+                    Ui.Text("Seulement quand la fenêtre est fermée et qu'aucun jeu ne tourne.", 13, Ui.Mut)
                 )
             )
         );

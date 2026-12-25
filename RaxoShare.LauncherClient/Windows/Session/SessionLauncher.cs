@@ -162,6 +162,22 @@ public sealed class SessionLauncher : IDisposable
         && Version.TryParse(infos.Version, out var numero)
         && numero > new Version(typeof(SessionLauncher).Assembly.GetName().Version!.ToString(3));
 
+    /// <summary>Rien ne serait interrompu : ni partie, ni installation.</summary>
+    public bool Idle =>
+        Games.Tracker.PlayingId is null
+        && !Games.State().Jobs.Any(tache => tache.State is EtatsTache.Queued or EtatsTache.Running);
+
+    /// <summary>Une nouvelle version peut être installée sans rien demander, si la fenêtre est fermée.</summary>
+    public event Action? AutoUpdateReady;
+
+    void ProposerMiseAJour()
+    {
+        if (UpdateAvailable && Settings.AutoUpdate && Settings.AutoUpdateTried != Info!.Version && Idle)
+        {
+            AutoUpdateReady?.Invoke();
+        }
+    }
+
     /// <summary>
     /// Tous les jeux connus : ceux du serveur, plus ceux installés ici même s'ils en ont été retirés.
     /// </summary>
@@ -210,6 +226,7 @@ public sealed class SessionLauncher : IDisposable
 
             if (tic % 60 == 1)
             {
+                ProposerMiseAJour();
                 await EnvoyerReglagesAsync();
             }
         }

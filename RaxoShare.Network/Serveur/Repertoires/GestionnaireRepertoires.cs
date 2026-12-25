@@ -955,7 +955,7 @@ public sealed class GestionnaireRepertoires
             repertoire.Look,
             repertoire.Read,
             repertoire.Write,
-            repertoire.Path,
+            _config.CheminsHote.VersHote(repertoire.Path),
             repertoire.Linked,
             Directory.Exists(repertoire.Path) ? null : "Dossier introuvable, ou illisible par le serveur.",
             fichiers,

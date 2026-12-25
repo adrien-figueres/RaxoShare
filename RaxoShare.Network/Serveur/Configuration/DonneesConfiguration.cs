@@ -18,6 +18,9 @@ public sealed record DonneesConfiguration
     public DateTimeOffset? LastBackup { get; init; }
     public string? BackupError { get; init; }
 
+    /// <summary>Installation automatique des nouvelles versions : d'origine à 5 h, après la sauvegarde de 4 h.</summary>
+    public PlanMiseAJour Updates { get; init; } = new(true, 5);
+
     /// <summary>
     /// Base : réglage de l'installateur au moment du changement. S'il change ensuite, c'est l'installateur qui
     /// l'emporte.

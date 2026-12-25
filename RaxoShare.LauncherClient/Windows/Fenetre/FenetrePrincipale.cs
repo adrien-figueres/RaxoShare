@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using Avalonia.Controls;
 using Avalonia.Media;
 using RaxoShare.Network.Client;
@@ -14,6 +15,7 @@ sealed class FenetrePrincipale : Window
 
     bool _fermeture;
     bool _demarre;
+    bool _miseAJour;
 
     /// <summary>Demande l'arrêt complet de l'application.</summary>
     public event Action? QuitRequested;
@@ -146,7 +148,91 @@ sealed class FenetrePrincipale : Window
             }
         };
 
+        session.AutoUpdateReady += () => InstallerEnSilence(session);
+
         return session;
+    }
+
+    // ---------- mise à jour ----------
+    static async Task<string> TelechargerMiseAJourAsync(SessionLauncher session)
+    {
+        var dossier = Directory.CreateTempSubdirectory("RaxoShare-").FullName;
+        var fichier = Path.Combine(dossier, "RaxoShare-Launcher.msi");
+
+        try
+        {
+            await session.Server.DownloadInstallerAsync(fichier);
+        }
+        catch (Exception)
+        {
+            Directory.Delete(dossier, true);
+            throw;
+        }
+
+        return fichier;
+    }
+
+    /// <summary>Demandée par l'utilisateur : le .msi remplace cette version, puis rouvre le launcher.</summary>
+    public async Task InstallUpdateAsync(SessionLauncher session)
+    {
+        string fichier;
+
+        if (_miseAJour)
+        {
+            return;
+        }
+
+        _miseAJour = true;
+
+        try
+        {
+            fichier = await TelechargerMiseAJourAsync(session);
+            Process.Start("msiexec.exe", ["/i", fichier, "/passive", "RELAUNCH=1"]).Dispose();
+            QuitApp();
+        }
+        finally
+        {
+            _miseAJour = false;
+        }
+    }
+
+    /// <summary>
+    /// Mise à jour automatique, seulement si la fenêtre est fermée : le launcher revient dans la zone de notification.
+    /// </summary>
+    async void InstallerEnSilence(SessionLauncher session)
+    {
+        string fichier;
+
+        if (_miseAJour || IsVisible)
+        {
+            return;
+        }
+
+        _miseAJour = true;
+
+        try
+        {
+            fichier = await TelechargerMiseAJourAsync(session);
+
+            // Fenêtre rouverte, partie lancée ou session fermée pendant le téléchargement : ce sera pour plus tard.
+            if (IsVisible || !session.Idle || session != _session)
+            {
+                Directory.Delete(Path.GetDirectoryName(fichier)!, true);
+                return;
+            }
+
+            session.Save(session.Settings with { AutoUpdateTried = session.Info!.Version });
+            Process.Start("msiexec.exe", ["/i", fichier, "/qn", "RELAUNCH=2"]).Dispose();
+            QuitApp();
+        }
+        catch (Exception)
+        {
+            // Serveur coupé ou disque plein : nouvel essai au prochain passage.
+        }
+        finally
+        {
+            _miseAJour = false;
+        }
     }
 
     /// <summary>Ouvre ce qu'annonçait une notification, dès que l'animation de démarrage est finie.</summary>

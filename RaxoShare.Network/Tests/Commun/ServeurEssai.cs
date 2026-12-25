@@ -91,6 +91,7 @@ public sealed class ServeurEssai : IAsyncLifetime
             $"--RAXO_LIBRARY={Dir}/lib",
             $"--RAXO_PORT={Address.Port}",
             $"--RAXO_RELEASES={Dir}",
+            "--RAXO_MISES_A_JOUR=false",
         ]);
 
         await _app.StartAsync();

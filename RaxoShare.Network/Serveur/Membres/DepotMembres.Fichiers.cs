@@ -99,7 +99,7 @@ public sealed partial class DepotMembres
                 }
             }
 
-            Journaliser(membre, $"a changé un emplacement ({id}) : {destination}");
+            Journaliser(membre, $"a changé un emplacement ({id}) : {Config.CheminsHote.VersHote(destination)}");
         }
     }
 

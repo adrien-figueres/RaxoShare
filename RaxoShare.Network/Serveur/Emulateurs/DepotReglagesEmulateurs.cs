@@ -1,3 +1,4 @@
+using System.Security.Cryptography;
 using System.Text.Json;
 using RaxoShare.Commun;
 
@@ -13,12 +14,14 @@ public sealed class DepotReglagesEmulateurs
     const int MaxChemin = 200;
 
     readonly string _fichier;
+    readonly string _dossierBios;
     readonly Lock _verrou = new();
     readonly Dictionary<string, ReglagesEmulateur> _reglages;
 
     public DepotReglagesEmulateurs(string donnees)
     {
         _fichier = Path.Combine(donnees, "reglages-emulateurs.json");
+        _dossierBios = Path.Combine(donnees, "bios-emulateurs");
 
         try
         {
@@ -51,7 +54,18 @@ public sealed class DepotReglagesEmulateurs
     {
         lock (_verrou)
         {
-            return _reglages.GetValueOrDefault(id);
+            var reglages = _reglages.GetValueOrDefault(id);
+
+            if (reglages?.Bios is null)
+            {
+                return reglages;
+            }
+
+            // Un BIOS effacé du serveur n'est plus annoncé : le prochain partage le renverra.
+            return reglages with
+            {
+                Bios = reglages.Bios.Where(bios => File.Exists(CheminBios(bios.Sha256))).ToList(),
+            };
         }
     }
 
@@ -72,10 +86,19 @@ public sealed class DepotReglagesEmulateurs
             throw new RefusException("Ces réglages sont trop volumineux.", 413);
         }
 
+        if (demande.Bios is not null)
+        {
+            VerifierBios(demande.Bios);
+        }
+
         lock (_verrou)
         {
-            _reglages[id] = new(DateTimeOffset.UtcNow, fichiers);
+            var anciens = _reglages.GetValueOrDefault(id)?.Bios;
+
+            // Un launcher trop ancien n'envoie pas de BIOS : ceux déjà partagés restent.
+            _reglages[id] = new(DateTimeOffset.UtcNow, fichiers, demande.Bios ?? anciens);
             Enregistrer();
+            EffacerBiosInutiles(anciens);
         }
     }
 
@@ -83,13 +106,129 @@ public sealed class DepotReglagesEmulateurs
     {
         lock (_verrou)
         {
+            var anciens = _reglages.GetValueOrDefault(id)?.Bios;
+
             if (!_reglages.Remove(id))
             {
                 return false;
             }
 
             Enregistrer();
+            EffacerBiosInutiles(anciens);
             return true;
+        }
+    }
+
+    // ---------- BIOS ----------
+    string CheminBios(string empreinte)
+    {
+        return Path.Combine(_dossierBios, empreinte);
+    }
+
+    void VerifierBios(List<BiosPartage> partages)
+    {
+        if (partages.Count > BiosPartage.MaxFichiers)
+        {
+            throw new RefusException("Trop de BIOS à partager.");
+        }
+
+        foreach (var bios in partages)
+        {
+            if (bios is null || !bios.IsValid())
+            {
+                throw new RefusException("BIOS refusé.");
+            }
+
+            if (!File.Exists(CheminBios(bios.Sha256)))
+            {
+                throw new RefusException($"Le BIOS {bios.Name} n'a pas été reçu.");
+            }
+        }
+    }
+
+    /// <summary>Reçoit un BIOS, rangé sous son empreinte. Il n'est distribué qu'une fois cité par des réglages.</summary>
+    public async Task AddBiosAsync(string empreinte, Stream contenu, CancellationToken annulation)
+    {
+        if (!BiosPartage.IsHash(empreinte))
+        {
+            throw new RefusException("BIOS refusé.");
+        }
+
+        using var memoire = new MemoryStream();
+        var tampon = new byte[81920];
+        var lus = await contenu.ReadAsync(tampon, annulation);
+
+        while (lus > 0)
+        {
+            memoire.Write(tampon, 0, lus);
+
+            if (memoire.Length > BiosPartage.MaxTaille)
+            {
+                throw new RefusException("Ce BIOS est trop volumineux.", 413);
+            }
+
+            lus = await contenu.ReadAsync(tampon, annulation);
+        }
+
+        var octets = memoire.ToArray();
+
+        if (Convert.ToHexStringLower(SHA256.HashData(octets)) != empreinte)
+        {
+            throw new RefusException("Ce BIOS a été abîmé pendant l'envoi.");
+        }
+
+        lock (_verrou)
+        {
+            Directory.CreateDirectory(_dossierBios);
+            File.WriteAllBytes(CheminBios(empreinte) + ".tmp", octets);
+            File.Move(CheminBios(empreinte) + ".tmp", CheminBios(empreinte), true);
+        }
+    }
+
+    /// <summary>Fichier d'un BIOS partagé avec cet émulateur, ou null.</summary>
+    public string? FindBios(string id, string empreinte)
+    {
+        var partages = Get(id)?.Bios;
+
+        if (partages is null || !partages.Any(bios => bios.Sha256 == empreinte))
+        {
+            return null;
+        }
+
+        return CheminBios(empreinte);
+    }
+
+    /// <summary>Efface les BIOS qui viennent d'être retirés, et ceux dont le partage n'a jamais abouti.</summary>
+    void EffacerBiosInutiles(List<BiosPartage>? retires)
+    {
+        if (!Directory.Exists(_dossierBios))
+        {
+            return;
+        }
+
+        var cites = _reglages
+            .Values.SelectMany(reglages => reglages.Bios ?? [])
+            .Select(bios => bios.Sha256)
+            .ToHashSet();
+
+        var empreintesRetirees = (retires ?? []).Select(bios => bios.Sha256).ToHashSet();
+        var limite = DateTime.UtcNow.AddDays(-1);
+
+        foreach (var fichier in new DirectoryInfo(_dossierBios).GetFiles())
+        {
+            var inutile = empreintesRetirees.Contains(fichier.Name) || fichier.LastWriteTimeUtc < limite;
+
+            if (inutile && !cites.Contains(fichier.Name))
+            {
+                try
+                {
+                    fichier.Delete();
+                }
+                catch (IOException)
+                {
+                    // En cours de téléchargement : effacé au prochain partage.
+                }
+            }
         }
     }
 

@@ -1,5 +1,11 @@
 using RaxoShare.Network.Serveur;
 
+if (OperatingSystem.IsWindows() && args.Contains(InstallateurMiseAJour.Argument))
+{
+    InstallateurMiseAJour.Run();
+    return;
+}
+
 if (OperatingSystem.IsWindows())
 {
     args = [.. HoteWindows.InstalledSettings(), .. args];

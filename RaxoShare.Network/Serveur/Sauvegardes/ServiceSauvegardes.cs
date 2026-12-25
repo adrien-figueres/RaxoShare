@@ -112,7 +112,8 @@ public sealed partial class ServiceSauvegardes(
     public EtatSauvegarde Status =>
         new(_un.CurrentCount == 0, _etape, config.Current.LastBackup, config.Current.BackupError, Prochaine);
 
-    public InfosSauvegardes Info() => new(config.Current.Backup, Status, Dossier, Fichiers());
+    public InfosSauvegardes Info() =>
+        new(config.Current.Backup, Status, config.CheminsHote.VersHote(Dossier), Fichiers());
 
     List<FichierSauvegarde> Fichiers()
     {
@@ -348,7 +349,7 @@ public sealed partial class ServiceSauvegardes(
 
         if (!Directory.Exists(depart))
         {
-            throw new RefusException($"Dossier introuvable : {depart}");
+            throw new RefusException($"Dossier introuvable : {config.CheminsHote.VersHote(depart)}");
         }
 
         var destination = Path.Combine(Dossier, DossierContenuCourant, id);

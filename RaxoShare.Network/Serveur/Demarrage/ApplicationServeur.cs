@@ -9,6 +9,10 @@ namespace RaxoShare.Network.Serveur;
 public static class ApplicationServeur
 {
     public static readonly string Version = VersionRaxo.Of(typeof(ApplicationServeur).Assembly);
+
+    /// <summary>Le même numéro, à comparer aux versions publiées.</summary>
+    public static readonly Version Numero = System.Version.Parse(Version);
+
     const string Cookie = "__Host-raxo";
 
     public static WebApplication Build(string[] args)
@@ -32,7 +36,8 @@ public static class ApplicationServeur
             bibliotheque,
             configuration.GetValue("RAXO_PORT", 8443),
             configuration.GetValue("RAXO_TLS12", false),
-            configuration["RAXO_STORAGE"]
+            configuration["RAXO_STORAGE"],
+            CheminsHote.Lire(configuration["RAXO_CHEMINS"])
         );
 
         var port = config.Network.Port;
@@ -117,6 +122,22 @@ public static class ApplicationServeur
             services.GetRequiredService<ILogger<ServiceDomaine>>()
         ));
 
+        constructeur.Services.AddSingleton(_ => new ReleasesGitHub());
+        constructeur.Services.AddSingleton<ILanceurInstallation, LanceurInstallation>();
+
+        // RAXO_MISES_A_JOUR=false : le serveur ne contacte jamais GitHub de lui-même.
+        constructeur.Services.AddSingleton(services => new ServiceMisesAJour(
+            config,
+            donnees,
+            Numero,
+            services.GetRequiredService<ReleasesGitHub>(),
+            services.GetRequiredService<ILanceurInstallation>(),
+            services.GetRequiredService<ServiceSauvegardes>(),
+            configuration.GetValue("RAXO_MISES_A_JOUR", true),
+            services.GetRequiredService<ILogger<ServiceMisesAJour>>()
+        ));
+
+        constructeur.Services.AddHostedService(services => services.GetRequiredService<ServiceMisesAJour>());
         constructeur.Services.AddHostedService(services => services.GetRequiredService<ServiceDomaine>());
         constructeur.Services.AddHostedService(services => services.GetRequiredService<ServiceSauvegardes>());
         constructeur.Services.AddWindowsService(options => options.ServiceName = "RaxoShareServer"); // sans effet hors d'un service Windows
@@ -470,6 +491,38 @@ public static class ApplicationServeur
                 depot.Note(Me(contexte), $"a partagé ses réglages de {emulateur.Emulator.Title}");
             }
 
+            return Results.NoContent();
+        });
+
+        api.MapGet("/emulator-settings/{id}/bios/{empreinte}", (string id, string empreinte, HttpContext contexte) =>
+        {
+            ExigerInstallation(contexte);
+
+            if (
+                bibliothequeCourante.Get().Emulators.ContainsKey(id)
+                && reglagesEmulateurs.FindBios(id, empreinte) is { } fichier
+            )
+            {
+                return Results.File(fichier, "application/octet-stream");
+            }
+
+            return Refus("BIOS inconnu.", 404);
+        });
+
+        api.MapPut("/emulator-settings/{id}/bios/{empreinte}", async (
+            string id,
+            string empreinte,
+            HttpContext contexte
+        ) =>
+        {
+            depot.Require(Me(contexte), Roles.Admin);
+
+            if (!bibliothequeCourante.Get().Emulators.ContainsKey(id))
+            {
+                return Refus("Émulateur inconnu.", 404);
+            }
+
+            await reglagesEmulateurs.AddBiosAsync(empreinte, contexte.Request.Body, contexte.RequestAborted);
             return Results.NoContent();
         });
 

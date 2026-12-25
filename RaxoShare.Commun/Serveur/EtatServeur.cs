@@ -23,7 +23,9 @@ public record EtatServeur(
     int Reports,
     bool CanEditSettings,
     string? DomainError = null,
-    string Login = ""
+    string Login = "",
+    string? UpdateAvailable = null,
+    string? UpdateError = null
 );
 
 public record ReglagesIdentite(string Name, string Welcome);

@@ -1,4 +1,5 @@
 using System.Security.Cryptography;
+using System.Text;
 using System.Text.Json;
 using RaxoShare.Commun;
 
@@ -40,12 +41,54 @@ public sealed class PartageReglages
 
     string Cle(InfosEmulateur emulateur) => $"{_serveur.Address}|{emulateur.Id}";
 
-    static string Empreinte(List<FichierReglages> fichiers) =>
-        Convert.ToHexStringLower(
-            SHA256.HashData(
-                JsonSerializer.SerializeToUtf8Bytes(fichiers.OrderBy(fichier => fichier.Path, StringComparer.Ordinal))
-            )
+    static string Empreinte(List<FichierReglages> fichiers, List<BiosLocal> bios)
+    {
+        var tries = fichiers.OrderBy(fichier => fichier.Path, StringComparer.Ordinal);
+        var texte = JsonSerializer.Serialize(tries);
+
+        // Sans BIOS, l'empreinte reste celle des versions précédentes : rien n'est renvoyé pour rien.
+        if (bios.Count > 0)
+        {
+            texte += JsonSerializer.Serialize(bios.Select(biosLocal => biosLocal.Bios));
+        }
+
+        return Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(texte)));
+    }
+
+    /// <summary>Envoie les BIOS que le serveur n'a pas encore, puis les réglages qui les citent.</summary>
+    async Task EnvoyerAsync(
+        InfosEmulateur emulateur,
+        List<FichierReglages> fichiers,
+        List<BiosLocal> bios,
+        bool automatique,
+        CancellationToken annulation
+    )
+    {
+        var connus = new HashSet<string>();
+
+        if (bios.Count > 0)
+        {
+            var partages = await _serveur.EmulatorSettingsAsync(emulateur.Id, annulation);
+            connus = (partages?.Bios ?? []).Select(partage => partage.Sha256).ToHashSet();
+        }
+
+        foreach (var biosLocal in bios)
+        {
+            if (connus.Add(biosLocal.Bios.Sha256))
+            {
+                var contenu = await File.ReadAllBytesAsync(biosLocal.LocalPath, annulation);
+                await _serveur.SendEmulatorBiosAsync(emulateur.Id, biosLocal.Bios.Sha256, contenu, annulation);
+            }
+        }
+
+        await _serveur.ShareEmulatorSettingsAsync(
+            emulateur.Id,
+            fichiers,
+            automatique,
+            annulation,
+            bios.Select(biosLocal => biosLocal.Bios).ToList()
         );
+    }
 
     void Retenir(InfosEmulateur emulateur, string empreinte)
     {
@@ -63,8 +106,9 @@ public sealed class PartageReglages
         try
         {
             var fichiers = await Task.Run(() => _jeux.ReadSettings(emulateur), annulation);
-            await _serveur.ShareEmulatorSettingsAsync(emulateur.Id, fichiers, annulation: annulation);
-            Retenir(emulateur, Empreinte(fichiers));
+            var bios = await Task.Run(() => _jeux.ReadBios(emulateur), annulation);
+            await EnvoyerAsync(emulateur, fichiers, bios, automatique: false, annulation);
+            Retenir(emulateur, Empreinte(fichiers, bios));
         }
         finally
         {
@@ -145,10 +189,12 @@ public sealed class PartageReglages
         }
 
         List<FichierReglages> fichiers;
+        List<BiosLocal> bios;
 
         try
         {
             fichiers = await Task.Run(() => _jeux.ReadSettings(emulateur), annulation);
+            bios = await Task.Run(() => _jeux.ReadBios(emulateur), annulation);
         }
         catch (Exception erreur)
             when (erreur is InvalidOperationException or IOException or UnauthorizedAccessException)
@@ -156,7 +202,7 @@ public sealed class PartageReglages
             return false; // émulateur jamais réglé ici, ou fichier occupé
         }
 
-        var empreinte = Empreinte(fichiers);
+        var empreinte = Empreinte(fichiers, bios);
         var stable = _vus.GetValueOrDefault(cle) == empreinte;
         _vus[cle] = empreinte;
 
@@ -167,7 +213,7 @@ public sealed class PartageReglages
 
         try
         {
-            await _serveur.ShareEmulatorSettingsAsync(emulateur.Id, fichiers, automatique: true, annulation);
+            await EnvoyerAsync(emulateur, fichiers, bios, automatique: true, annulation);
         }
         catch (ErreurServeurException)
         {

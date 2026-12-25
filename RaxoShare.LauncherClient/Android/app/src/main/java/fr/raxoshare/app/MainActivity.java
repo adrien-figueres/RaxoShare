@@ -456,7 +456,7 @@ public class MainActivity extends Activity
         s.setAllowFileAccess(false);
         s.setAllowContentAccess(false);
         s.setMediaPlaybackRequiresUserGesture(false); // mélodie de démarrage
-        s.setUserAgentString(s.getUserAgentString() + " RaxoShareAndroid");
+        s.setUserAgentString(s.getUserAgentString() + " RaxoShareAndroid/" + AppUpdate.version(this));
         CookieManager.getInstance().setAcceptThirdPartyCookies(web, false);
         web.setWebViewClient(new WebViewClient()
         {
@@ -537,6 +537,12 @@ public class MainActivity extends Activity
         {
             if (!isServer(Uri.parse(url)))
             {
+                return;
+            }
+
+            if (AppUpdate.PATH.equals(Uri.parse(url).getPath()))
+            {
+                AppUpdate.start(this, url, pin());
                 return;
             }
 

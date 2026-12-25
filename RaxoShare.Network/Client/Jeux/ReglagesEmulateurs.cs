@@ -17,13 +17,16 @@ public sealed partial class ReglagesEmulateurs(Func<Dossier, string>? dossierWin
     /// <summary>
     /// Principal : s'il existe déjà, l'émulateur est déjà réglé. Sources : fichiers, ou dossiers terminés par « / ».
     /// Places : la première qui existe sert, sinon la dernière. Portable : dossier de réglages à côté du programme.
+    /// SectionBios et CleBios : réglage qui donne le dossier des BIOS, si l'émulateur en a besoin.
     /// </summary>
     sealed record Profil(
         Regex Programme,
         string Principal,
         string[] Sources,
         (Dossier Racine, string Nom)[] Places,
-        Func<string, string?> Portable
+        Func<string, string?> Portable,
+        string? SectionBios = null,
+        string? CleBios = null
     )
     {
         public bool Accepte(string chemin) =>
@@ -46,14 +49,18 @@ public sealed partial class ReglagesEmulateurs(Func<Dossier, string>? dossierWin
             "inis/PCSX2.ini",
             ["inis/PCSX2.ini", "gamesettings/", "inputprofiles/"],
             [(Dossier.MyDocuments, "PCSX2")],
-            dossier => Existe(dossier, "portable.ini") || Existe(dossier, "portable.txt") ? dossier : null
+            dossier => Existe(dossier, "portable.ini") || Existe(dossier, "portable.txt") ? dossier : null,
+            "Folders",
+            "Bios"
         ),
         new(
             DuckStation(),
             "settings.ini",
             ["settings.ini", "gamesettings/", "inputprofiles/"],
             [(Dossier.MyDocuments, "DuckStation"), (Dossier.LocalApplicationData, "DuckStation")],
-            dossier => Existe(dossier, "portable.txt") ? dossier : null
+            dossier => Existe(dossier, "portable.txt") ? dossier : null,
+            "BIOS",
+            "SearchDirectory"
         ),
         new(
             Dolphin(),
@@ -196,7 +203,8 @@ public sealed partial class ReglagesEmulateurs(Func<Dossier, string>? dossierWin
     static string? NomDuDossier(string programme) =>
         programme.Split('/') is { Length: >= 3 } parties ? parties[^2] : null;
 
-    static string Nettoyer(string texte, string reglages, string? executable, string? nomEmulateur)
+    /// <summary>Remplace par des marques les dossiers de réglages et de l'émulateur, différents sur chaque PC.</summary>
+    static string MarquerDossiers(string texte, string reglages, string? executable, string? nomEmulateur)
     {
         var dossiers = new List<(string Chemin, string Nom)> { (reglages, "reglages") };
 
@@ -221,7 +229,13 @@ public sealed partial class ReglagesEmulateurs(Func<Dossier, string>? dossierWin
             );
         }
 
+        return texte;
+    }
+
+    static string Nettoyer(string texte, string reglages, string? executable, string? nomEmulateur)
+    {
         var sortie = new StringBuilder();
+        texte = MarquerDossiers(texte, reglages, executable, nomEmulateur);
 
         foreach (var (section, _, ligne) in Lignes(texte))
         {

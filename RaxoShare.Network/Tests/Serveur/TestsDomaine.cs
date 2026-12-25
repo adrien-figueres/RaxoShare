@@ -254,6 +254,7 @@ public class TestsDomaine
             $"--RAXO_LIBRARY={dossier}",
             $"--RAXO_PORT={port}",
             $"--RAXO_RELEASES={dossier}",
+            "--RAXO_MISES_A_JOUR=false",
         ]);
 
         var service = app.Services.GetRequiredService<ServiceDomaine>();

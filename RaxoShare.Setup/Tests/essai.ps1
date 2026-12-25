@@ -200,6 +200,9 @@ Say ((icacls "$env:ProgramData\RaxoShare\data") -join "`n")
 Say ((Get-NetFirewallRule -DisplayName 'Serveur RaxoShare*' | ForEach-Object { "$($_.DisplayName) $($_.Profile) $($_.Action) $($_.Enabled)" }) -join "`n")
 Check 'raccourci du menu Démarrer' (Test-Path "$env:ProgramData\Microsoft\Windows\Start Menu\Programs\Serveur RaxoShare.lnk")
 
+Check 'service de mise à jour installé, arrêté' ((Get-Service RaxoShareMiseAJour -ErrorAction SilentlyContinue).Status -eq 'Stopped')
+Check 'le backoffice peut installer les mises à jour' ((& curl.exe -sk -b "$out\cookies.txt" https://localhost:9443/api/admin/updates) -match '"canInstall":true')
+
 Say '--- Serveur, changement de port et redémarrage depuis le backoffice'
 & curl.exe -sk -b "$out\cookies.txt" -X PUT -H 'X-Raxo: 1' -H 'Content-Type: application/json' -d '{\"port\":9555,\"tls12\":false}' https://localhost:9443/api/admin/network
 & curl.exe -sk -b "$out\cookies.txt" -X POST -H 'X-Raxo: 1' https://localhost:9443/api/admin/restart
@@ -232,7 +235,7 @@ $l.Stop()
 
 Say '--- Serveur, désinstallation'
 Check 'désinstallation' ((Msi '/x', "$in\RaxoShare-Serveur.msi", '/qn', '/l*v', "$out\serveur-x.log") -eq 0)
-Check 'service, programme et pare-feu retirés, données gardées' (-not (Get-Service RaxoShareServer -ErrorAction SilentlyContinue) -and -not (Test-Path "$env:ProgramFiles\RaxoShare\Serveur") -and -not (Get-NetFirewallRule -DisplayName 'Serveur RaxoShare*' -ErrorAction SilentlyContinue) -and (Test-Path "$env:ProgramData\RaxoShare\data\raxoshare.json"))
+Check 'service, programme et pare-feu retirés, données gardées' (-not (Get-Service RaxoShareServer, RaxoShareMiseAJour -ErrorAction SilentlyContinue) -and -not (Test-Path "$env:ProgramFiles\RaxoShare\Serveur") -and -not (Get-NetFirewallRule -DisplayName 'Serveur RaxoShare*' -ErrorAction SilentlyContinue) -and (Test-Path "$env:ProgramData\RaxoShare\data\raxoshare.json"))
 Remove-Item "$out\cookies.txt", "$out\login.json"
 
 Say '--- Launcher, passage de la 0.4 (.exe) à la 0.5 (.msi)'

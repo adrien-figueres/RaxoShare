@@ -28,10 +28,13 @@
     <CustomAction Id="FermerLauncher" BinaryRef="Wix4UtilCA_X64" DllEntry="WixQuietExec64" Execute="immediate" Return="ignore" />
 
     <CustomAction Id="OuvrirLauncher" FileRef="LauncherExe" ExeCommand="" Return="asyncNoWait" />
+    <!-- RELAUNCH=2 : mise à jour automatique, le launcher revient dans la zone de notification. -->
+    <CustomAction Id="OuvrirLauncherReduit" FileRef="LauncherExe" ExeCommand="--minimized" Return="asyncNoWait" />
     <InstallExecuteSequence>
       <Custom Action="FermerLauncher" Before="InstallValidate" />
       <Custom Action="RetirerAncien" After="InstallInitialize" Condition="OLDSETUP AND NOT Installed" />
       <Custom Action="OuvrirLauncher" After="InstallFinalize" Condition="RELAUNCH = &quot;1&quot; AND NOT (REMOVE ~= &quot;ALL&quot;)" />
+      <Custom Action="OuvrirLauncherReduit" After="InstallFinalize" Condition="RELAUNCH = &quot;2&quot; AND NOT (REMOVE ~= &quot;ALL&quot;)" />
     </InstallExecuteSequence>
 
     <StandardDirectory Id="LocalAppDataFolder"><Directory Name="Programs"><Directory Id="APPDIR" Name="RaxoShare" /></Directory></StandardDirectory>

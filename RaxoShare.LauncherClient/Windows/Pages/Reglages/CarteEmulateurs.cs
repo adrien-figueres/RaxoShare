@@ -49,7 +49,7 @@ sealed class CarteEmulateurs : UserControl
         if (administrateur)
         {
             explication = Ui.Text(
-                "Seul le PC où cet interrupteur est activé envoie ses réglages, au plus deux minutes après un changement. Vos comptes et mots de passe ne sont jamais envoyés.",
+                "Seul le PC où cet interrupteur est activé envoie ses réglages, au plus deux minutes après un changement. Les BIOS de PCSX2 et DuckStation sont envoyés avec. Vos comptes et mots de passe ne sont jamais envoyés.",
                 14,
                 Ui.Mut
             );
@@ -66,7 +66,7 @@ sealed class CarteEmulateurs : UserControl
                 18,
                 Ui.Title("Réglages des émulateurs"),
                 Ui.Text(
-                    "Les réglages partagés (manettes, image, son) sont posés à l'installation d'un jeu, si l'émulateur n'a jamais été réglé sur le PC.",
+                    "Les réglages partagés (manettes, image, son) sont posés à l'installation d'un jeu, si l'émulateur n'a jamais été réglé sur le PC. Les BIOS partagés qui manquent sont toujours ajoutés.",
                     16,
                     Ui.Mut
                 ),
