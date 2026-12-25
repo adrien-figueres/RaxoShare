@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut android:shortcutId="serveur" android:icon="@mipmap/icone" android:shortcutShortLabel="@string/serveur">
+        <intent android:action="fr.raxoshare.app.SERVEUR" android:targetPackage="fr.raxoshare.app" android:targetClass="fr.raxoshare.app.MainActivity" />
+    </shortcut>
+</shortcuts>

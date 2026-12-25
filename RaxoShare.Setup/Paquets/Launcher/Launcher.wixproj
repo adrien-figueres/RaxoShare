@@ -1,0 +1,16 @@
+<Project Sdk="WixToolset.Sdk/5.0.2">
+  <PropertyGroup>
+    <OutputName>RaxoShare-Launcher</OutputName>
+    <InstallerPlatform>x64</InstallerPlatform>
+    <Cultures>fr-FR,en-US</Cultures>
+    <DefineConstants>Version=$(Version);Publie=$(Publie)</DefineConstants>
+    <DefaultCompressionLevel>high</DefaultCompressionLevel>
+    <DebugType>none</DebugType>
+    <!-- ICE38, 64 et 91 visent les installations partagées ; celle-ci est propre à un utilisateur. ICE61 : même version permise. -->
+    <SuppressIces>ICE38;ICE43;ICE57;ICE61;ICE64;ICE91</SuppressIces>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="WixToolset.UI.wixext" Version="5.0.2" />
+    <PackageReference Include="WixToolset.Util.wixext" Version="5.0.2" />
+  </ItemGroup>
+</Project>

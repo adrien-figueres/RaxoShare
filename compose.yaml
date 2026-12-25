@@ -1,0 +1,37 @@
+name: raxoshare
+services:
+  serveur:
+    image: raxoshare:0.17.1
+    build: .
+    container_name: raxoshare
+    restart: unless-stopped
+    ports: ["${RAXO_PORT:-8443}:${RAXO_PORT:-8443}"]
+    environment:
+      # Noms et adresses inscrits dans le certificat créé au premier démarrage.
+      RAXO_HOSTS: ${RAXO_HOSTS}
+      RAXO_PORT: ${RAXO_PORT:-8443}
+      # Valeur de départ : le backoffice (page Serveur) peut la remplacer.
+      RAXO_TLS12: ${RAXO_TLS12:-false}
+      # Répertoires créés depuis le backoffice.
+      RAXO_STORAGE: /stockage
+      # Fuseau de l'heure des sauvegardes automatiques.
+      TZ: ${RAXO_TZ:-Europe/Paris}
+    volumes:
+      - raxo-data:/data
+      - ${RAXO_LIBRARY:?}/Launchbox/Data:/library/Launchbox/Data:ro
+      - ${RAXO_LIBRARY:?}/Launchbox/Images:/library/Launchbox/Images:${RAXO_ACCES:-rw}
+      - ${RAXO_LIBRARY:?}/Launchbox/Videos:/library/Launchbox/Videos:${RAXO_ACCES:-rw}
+      - ${RAXO_LIBRARY:?}/Launchbox/Manuals:/library/Launchbox/Manuals:${RAXO_ACCES:-rw}
+      - ${RAXO_LIBRARY:?}/Emulateurs:/library/Emulateurs:${RAXO_ACCES:-rw}
+      # Jeux PC rangés ailleurs : RAXO_JEUX dans .env, puis « /jeux » dans la page des dossiers partagés.
+      - ${RAXO_JEUX:-./jeux}:/jeux:${RAXO_ACCES:-rw}
+      - ./releases:/releases:ro
+      - ${RAXO_STORAGE:-./stockage}:/stockage
+    # Le contenu est modifiable pour que le backoffice puisse supprimer. RAXO_ACCES=ro dans .env l'interdit de nouveau.
+    # Les fiches de LaunchBox (Data) restent toujours en lecture seule.
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+volumes:
+  raxo-data:

@@ -1,0 +1,12 @@
+**/bin
+**/obj
+releases
+RaxoShare.Network/Tests
+RaxoShare.Network/Client
+.env
+sauvegardes
+stockage
+jeux
+signature
+RaxoShare.LauncherClient
+RaxoShare.Setup

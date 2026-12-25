@@ -1,0 +1,80 @@
+<!-- Serveur RaxoShare : service Windows, pare-feu, réglages dans le registre (lus par HoteWindows.cs).
+     Sans fenêtre : il est embarqué dans RaxoShare-Serveur-Setup.exe (RaxoShare.Setup/Assistant), qui pose les questions et crée l'administrateur. -->
+<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs"
+     xmlns:util="http://wixtoolset.org/schemas/v4/wxs/util" xmlns:fw="http://wixtoolset.org/schemas/v4/wxs/firewall">
+  <Package Name="Serveur RaxoShare" Manufacturer="RaxoShare" Version="$(Version)" Language="1036" Scope="perMachine"
+           UpgradeCode="3F0C5A52-7B0E-4C36-9E63-8E0B7B1C9A41">
+    <MajorUpgrade AllowSameVersionUpgrades="yes" DowngradeErrorMessage="Une version plus récente du serveur RaxoShare est déjà installée." />
+    <MediaTemplate EmbedCab="yes" />
+    <Icon Id="Raxo.ico" SourceFile="..\..\..\RaxoShare.LauncherClient\Windows\Assets\raxo.ico" />
+    <Property Id="ARPPRODUCTICON" Value="Raxo.ico" />
+    <!-- Les réglages se changent dans le backoffice, ou en relançant l'installateur. -->
+    <Property Id="ARPNOMODIFY" Value="1" />
+    <Property Id="ARPNOREPAIR" Value="1" />
+    <!-- Toujours remplacer les fichiers, comme pour le launcher : une bibliothèque au numéro plus élevé serait gardée, puis supprimée avec l'ancienne version. -->
+    <Property Id="REINSTALLMODE" Value="amus" />
+
+    <!-- TLS 1.3 n'existe côté serveur qu'à partir de Windows Server 2022 et Windows 11. -->
+    <Property Id="WINBUILD"><RegistrySearch Root="HKLM" Key="SOFTWARE\Microsoft\Windows NT\CurrentVersion" Name="CurrentBuildNumber" Type="raw" /></Property>
+    <Launch Condition="Installed OR WINBUILD &gt;= 20348" Message="Le serveur RaxoShare demande Windows 11 ou Windows Server 2022 (chiffrement TLS 1.3)." />
+
+    <!-- Réglages : ligne de commande, sinon installation précédente, sinon valeur par défaut. -->
+    <Property Id="OLDLIBRARY"><RegistrySearch Root="HKLM" Key="SOFTWARE\RaxoShare\Serveur" Name="Library" Type="raw" /></Property>
+    <Property Id="OLDPORT"><RegistrySearch Root="HKLM" Key="SOFTWARE\RaxoShare\Serveur" Name="Port" Type="raw" /></Property>
+    <Property Id="OLDTLS12"><RegistrySearch Root="HKLM" Key="SOFTWARE\RaxoShare\Serveur" Name="Tls12" Type="raw" /></Property>
+    <Property Id="PORT" Secure="yes" />
+    <Property Id="TLS12" Secure="yes" />
+    <SetProperty Id="LIBRARY" Value="[OLDLIBRARY]" After="AppSearch" Sequence="first" Condition="OLDLIBRARY AND NOT LIBRARY" />
+    <SetProperty Action="AncienPort" Id="PORT" Value="[OLDPORT]" After="AppSearch" Sequence="first" Condition="OLDPORT AND NOT PORT" />
+    <SetProperty Action="PortDefaut" Id="PORT" Value="8443" After="AncienPort" Sequence="first" Condition="NOT PORT" />
+    <SetProperty Id="TLS12" Value="1" After="AppSearch" Sequence="first" Condition="OLDTLS12 = &quot;1&quot; AND NOT TLS12" />
+
+    <StandardDirectory Id="TARGETDIR"><Directory Id="LIBRARY" /></StandardDirectory>
+    <StandardDirectory Id="ProgramFiles64Folder">
+      <Directory Name="RaxoShare">
+        <Directory Id="APPDIR" Name="Serveur"><Directory Id="RELEASESDIR" Name="releases" /></Directory>
+      </Directory>
+    </StandardDirectory>
+    <StandardDirectory Id="CommonAppDataFolder"><Directory Id="HOMEDIR" Name="RaxoShare"><Directory Id="DATADIR" Name="data" /></Directory></StandardDirectory>
+
+    <Feature Id="Serveur" Title="Serveur RaxoShare" AllowAbsent="no">
+      <Files Directory="APPDIR" Include="$(Publie)\**"><Exclude Files="$(Publie)\RaxoShare.Network.Serveur.exe" /><Exclude Files="$(Publie)\web.config" /></Files>
+      <!-- Proposés en téléchargement par le site du serveur. -->
+      <Component Directory="RELEASESDIR"><File Source="$(Releases)\RaxoShare-Launcher.msi" /></Component>
+      <Component Directory="RELEASESDIR"><File Source="$(Releases)\RaxoShare.apk" /></Component>
+
+      <Component Directory="APPDIR">
+        <File Id="ServeurExe" Source="$(Publie)\RaxoShare.Network.Serveur.exe" KeyPath="yes">
+          <!-- Réseaux privés et d'entreprise seulement : jamais sur un Wi-Fi public. -->
+          <fw:FirewallException Id="PareFeuPrive" Name="Serveur RaxoShare" Profile="private" Scope="any" />
+          <fw:FirewallException Id="PareFeuDomaine" Name="Serveur RaxoShare (domaine)" Profile="domain" Scope="any" />
+        </File>
+        <ServiceInstall Name="RaxoShareServer" DisplayName="Serveur RaxoShare" Description="Partage votre bibliothèque de jeux avec vos appareils."
+                        Type="ownProcess" Start="auto" ErrorControl="normal" Account="NT AUTHORITY\LocalService">
+          <util:ServiceConfig FirstFailureActionType="restart" SecondFailureActionType="restart" ThirdFailureActionType="none" RestartServiceDelayInSeconds="5" ResetPeriodInDays="1" />
+        </ServiceInstall>
+        <ServiceControl Id="Service" Name="RaxoShareServer" Start="install" Stop="both" Remove="uninstall" Wait="yes" />
+        <RegistryKey Root="HKLM" Key="SOFTWARE\RaxoShare\Serveur">
+          <RegistryValue Name="Library" Type="string" Value="[LIBRARY]" />
+          <RegistryValue Name="Port" Type="string" Value="[PORT]" />
+          <RegistryValue Name="Tls12" Type="string" Value="[TLS12]" />
+        </RegistryKey>
+      </Component>
+
+      <!-- Comptes, profils et clé privée : lisibles par le service et les administrateurs seulement. Conservés à la désinstallation. -->
+      <Component Directory="HOMEDIR" Guid="A6B0B7C4-5C0E-4B53-9D2A-0A1D7C1E2B31" Permanent="yes">
+        <CreateFolder><PermissionEx Sddl="O:BAG:BAD:PAI(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)(A;OICI;0x1301bf;;;LS)(A;OICI;0x1200a9;;;BU)" /></CreateFolder>
+        <RegistryValue Root="HKLM" Key="SOFTWARE\RaxoShare" Name="Dossier" Type="string" Value="[HOMEDIR]" KeyPath="yes" />
+      </Component>
+      <Component Directory="DATADIR" Guid="D2A6B7F0-3C57-4C0C-8C3E-0E8B0D5F6A72" Permanent="yes">
+        <CreateFolder><PermissionEx Sddl="O:BAG:BAD:PAI(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)(A;OICI;0x1301bf;;;LS)" /></CreateFolder>
+        <RegistryValue Root="HKLM" Key="SOFTWARE\RaxoShare" Name="Donnees" Type="string" Value="[DATADIR]" KeyPath="yes" />
+      </Component>
+
+      <Component Directory="ProgramMenuFolder">
+        <Shortcut Id="Menu" Name="Serveur RaxoShare" Description="Adresse, code d'installation et empreinte du serveur" Target="[HOMEDIR]Connexion.html" Icon="Raxo.ico" />
+        <RegistryValue Root="HKLM" Key="SOFTWARE\RaxoShare\Serveur" Name="Menu" Type="integer" Value="1" KeyPath="yes" />
+      </Component>
+    </Feature>
+  </Package>
+</Wix>

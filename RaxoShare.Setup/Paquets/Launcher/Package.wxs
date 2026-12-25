@@ -1,0 +1,114 @@
+<!-- Launcher RaxoShare : installation par utilisateur, sans droits administrateur. -->
+<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs">
+  <Package Name="RaxoShare" Manufacturer="RaxoShare" Version="$(Version)" Language="1036" Scope="perUser"
+           UpgradeCode="9C2E7D14-6F43-4B0B-A5B5-27E1C3D0F8B6">
+    <MajorUpgrade AllowSameVersionUpgrades="yes" DowngradeErrorMessage="Une version plus récente de RaxoShare est déjà installée." />
+    <MediaTemplate EmbedCab="yes" />
+    <!-- Toujours remplacer les fichiers : sinon, une bibliothèque installée au numéro de version plus élevé est gardée, puis supprimée avec l'ancienne version. -->
+    <Property Id="REINSTALLMODE" Value="amus" />
+    <Icon Id="Raxo.ico" SourceFile="..\..\..\RaxoShare.LauncherClient\Windows\Assets\raxo.ico" />
+    <Property Id="ARPPRODUCTICON" Value="Raxo.ico" />
+
+    <!-- Choix : ligne de commande (AUTOSTART=0), sinon installation précédente, sinon démarrage avec Windows et pas d'icône sur le bureau. -->
+    <Property Id="OLDAUTOSTART"><RegistrySearch Root="HKCU" Key="Software\RaxoShare\Launcher" Name="Autostart" Type="raw" /></Property>
+    <Property Id="OLDDESKTOP"><RegistrySearch Root="HKCU" Key="Software\RaxoShare\Launcher" Name="Desktop" Type="raw" /></Property>
+    <Property Id="AUTOSTART" Secure="yes" />
+    <Property Id="DESKTOP" Secure="yes" />
+    <Property Id="RELAUNCH" Secure="yes" />
+    <SetProperty Id="AUTOSTART" Value="1" After="AppSearch" Sequence="first" Condition="NOT AUTOSTART AND NOT (OLDAUTOSTART = &quot;non&quot;)" />
+    <SetProperty Id="DESKTOP" Value="1" After="AppSearch" Sequence="first" Condition="NOT DESKTOP AND OLDDESKTOP = &quot;oui&quot;" />
+
+    <!-- Versions 0.4 et antérieures, installées par un .exe Inno Setup. -->
+    <Property Id="OLDSETUP"><RegistrySearch Root="HKCU" Key="Software\Microsoft\Windows\CurrentVersion\Uninstall\{6B1B5C0E-7A52-4A5D-9A0C-52C1D6E0F3A7}_is1" Name="UninstallString" Type="raw" /></Property>
+    <SetProperty Id="RetirerAncien" Value="[OLDSETUP] /VERYSILENT /SUPPRESSMSGBOXES /NORESTART" Before="RetirerAncien" Sequence="execute" Condition="OLDSETUP AND NOT Installed" />
+    <CustomAction Id="RetirerAncien" BinaryRef="Wix4UtilCA_X64" DllEntry="WixQuietExec64" Execute="deferred" Impersonate="yes" Return="ignore" />
+
+    <!-- Fermer la fenêtre ne quitte pas le launcher (il reste dans la zone de notification) : il faut l'arrêter. -->
+    <SetProperty Id="WixQuietExec64CmdLine" Value="&quot;[System64Folder]taskkill.exe&quot; /F /IM RaxoShare.exe" Before="FermerLauncher" Sequence="execute" />
+    <CustomAction Id="FermerLauncher" BinaryRef="Wix4UtilCA_X64" DllEntry="WixQuietExec64" Execute="immediate" Return="ignore" />
+
+    <CustomAction Id="OuvrirLauncher" FileRef="LauncherExe" ExeCommand="" Return="asyncNoWait" />
+    <InstallExecuteSequence>
+      <Custom Action="FermerLauncher" Before="InstallValidate" />
+      <Custom Action="RetirerAncien" After="InstallInitialize" Condition="OLDSETUP AND NOT Installed" />
+      <Custom Action="OuvrirLauncher" After="InstallFinalize" Condition="RELAUNCH = &quot;1&quot; AND NOT (REMOVE ~= &quot;ALL&quot;)" />
+    </InstallExecuteSequence>
+
+    <StandardDirectory Id="LocalAppDataFolder"><Directory Name="Programs"><Directory Id="APPDIR" Name="RaxoShare" /></Directory></StandardDirectory>
+
+    <Feature Id="Launcher" Title="RaxoShare" AllowAbsent="no">
+      <Files Directory="APPDIR" Include="$(Publie)\**"><Exclude Files="$(Publie)\RaxoShare.exe" /></Files>
+      <Component Directory="APPDIR">
+        <File Id="LauncherExe" Source="$(Publie)\RaxoShare.exe" />
+        <Shortcut Id="Menu" Directory="ProgramMenuFolder" Name="RaxoShare" Icon="Raxo.ico" />
+      </Component>
+      <Component Directory="APPDIR" Guid="5D0F0C77-9E0A-4D2C-8C1B-6E3F4B1A2C90" Condition="AUTOSTART = &quot;1&quot;" Transitive="yes">
+        <RegistryValue Root="HKCU" Key="Software\Microsoft\Windows\CurrentVersion\Run" Name="RaxoShare" Type="string" Value="&quot;[APPDIR]RaxoShare.exe&quot; --minimized" />
+        <RegistryValue Root="HKCU" Key="Software\RaxoShare\Launcher" Name="Autostart" Type="string" Value="oui" KeyPath="yes" />
+      </Component>
+      <Component Directory="APPDIR" Guid="B1E8C6A4-0D35-4F0E-9B7A-3C5D2E1F0A81" Condition="NOT (AUTOSTART = &quot;1&quot;)" Transitive="yes">
+        <RegistryValue Root="HKCU" Key="Software\RaxoShare\Launcher" Name="Autostart" Type="string" Value="non" KeyPath="yes" />
+      </Component>
+      <Component Directory="APPDIR" Guid="E7A3D9B2-4C61-4E8F-A0D6-1B2C3D4E5F60" Condition="DESKTOP = &quot;1&quot;" Transitive="yes">
+        <Shortcut Id="Bureau" Directory="DesktopFolder" Name="RaxoShare" Target="[APPDIR]RaxoShare.exe" Icon="Raxo.ico" />
+        <RegistryValue Root="HKCU" Key="Software\RaxoShare\Launcher" Name="Desktop" Type="string" Value="oui" KeyPath="yes" />
+      </Component>
+    </Feature>
+
+    <Property Id="WIXUI_EXITDIALOGOPTIONALCHECKBOXTEXT" Value="Ouvrir RaxoShare" />
+    <Property Id="WIXUI_EXITDIALOGOPTIONALCHECKBOX" Value="1" />
+    <WixVariable Id="WixUIBannerBmp" Value="..\Images\bandeau.bmp" />
+    <WixVariable Id="WixUIDialogBmp" Value="..\Images\dialogue.bmp" />
+    <UIRef Id="Assistant" />
+  </Package>
+
+  <Fragment>
+    <UI Id="Assistant">
+      <TextStyle Id="WixUI_Font_Normal" FaceName="Segoe UI" Size="8" />
+      <TextStyle Id="WixUI_Font_Bigger" FaceName="Segoe UI Semibold" Size="13" />
+      <TextStyle Id="WixUI_Font_Title" FaceName="Segoe UI Semibold" Size="9" />
+      <Property Id="DefaultUIFont" Value="WixUI_Font_Normal" />
+
+      <Dialog Id="OptionsDlg" Width="370" Height="270" Title="!(loc.InstallDirDlg_Title)">
+        <Control Id="Next" Type="PushButton" X="236" Y="243" Width="56" Height="17" Default="yes" Text="!(loc.WixUINext)">
+          <Publish Event="NewDialog" Value="VerifyReadyDlg" />
+        </Control>
+        <Control Id="Back" Type="PushButton" X="180" Y="243" Width="56" Height="17" Text="!(loc.WixUIBack)">
+          <Publish Event="NewDialog" Value="WelcomeDlg" />
+        </Control>
+        <Control Id="Cancel" Type="PushButton" X="304" Y="243" Width="56" Height="17" Cancel="yes" Text="!(loc.WixUICancel)">
+          <Publish Event="SpawnDialog" Value="CancelDlg" />
+        </Control>
+        <Control Id="BannerBitmap" Type="Bitmap" X="0" Y="0" Width="370" Height="44" TabSkip="no" Text="WixUI_Bmp_Banner" />
+        <Control Id="Title" Type="Text" X="15" Y="6" Width="290" Height="15" Transparent="yes" NoPrefix="yes" Text="{\WixUI_Font_Title}Options" />
+        <Control Id="Description" Type="Text" X="25" Y="23" Width="280" Height="15" Transparent="yes" NoPrefix="yes" Text="RaxoShare s'installe pour votre compte Windows seulement." />
+        <Control Id="BannerLine" Type="Line" X="0" Y="44" Width="370" Height="0" />
+        <Control Id="Autostart" Type="CheckBox" X="20" Y="64" Width="330" Height="14" Property="AUTOSTART" CheckBoxValue="1" Text="Démarrer avec Windows" />
+        <Control Id="AutostartNote" Type="Text" X="33" Y="80" Width="315" Height="24" NoPrefix="yes" Text="Nécessaire pour installer des jeux à distance sur ce PC, depuis le téléphone ou le navigateur." />
+        <Control Id="Desktop" Type="CheckBox" X="20" Y="114" Width="330" Height="14" Property="DESKTOP" CheckBoxValue="1" Text="Créer un raccourci sur le bureau" />
+        <Control Id="BottomLine" Type="Line" X="0" Y="234" Width="370" Height="0" />
+      </Dialog>
+
+      <DialogRef Id="DiskCostDlg" />
+      <DialogRef Id="ErrorDlg" />
+      <DialogRef Id="FatalError" />
+      <DialogRef Id="FilesInUse" />
+      <DialogRef Id="MsiRMFilesInUse" />
+      <DialogRef Id="PrepareDlg" />
+      <DialogRef Id="ProgressDlg" />
+      <DialogRef Id="ResumeDlg" />
+      <DialogRef Id="UserExit" />
+      <Publish Dialog="WelcomeDlg" Control="Next" Event="NewDialog" Value="OptionsDlg" Condition="NOT Installed" />
+      <Publish Dialog="VerifyReadyDlg" Control="Back" Event="NewDialog" Value="OptionsDlg" Order="1" Condition="NOT Installed" />
+      <Publish Dialog="VerifyReadyDlg" Control="Back" Event="NewDialog" Value="MaintenanceTypeDlg" Order="2" Condition="Installed" />
+      <Publish Dialog="MaintenanceWelcomeDlg" Control="Next" Event="NewDialog" Value="MaintenanceTypeDlg" />
+      <Property Id="ARPNOMODIFY" Value="1" />
+      <Publish Dialog="MaintenanceTypeDlg" Control="RepairButton" Event="NewDialog" Value="VerifyReadyDlg" />
+      <Publish Dialog="MaintenanceTypeDlg" Control="RemoveButton" Event="NewDialog" Value="VerifyReadyDlg" />
+      <Publish Dialog="MaintenanceTypeDlg" Control="Back" Event="NewDialog" Value="MaintenanceWelcomeDlg" />
+      <Publish Dialog="ExitDialog" Control="Finish" Event="DoAction" Value="OuvrirLauncher" Order="1" Condition="WIXUI_EXITDIALOGOPTIONALCHECKBOX = 1 AND NOT (REMOVE ~= &quot;ALL&quot;) AND NOT (RELAUNCH = &quot;1&quot;)" />
+      <Publish Dialog="ExitDialog" Control="Finish" Event="EndDialog" Value="Return" Order="999" />
+    </UI>
+    <UIRef Id="WixUI_Common" />
+  </Fragment>
+</Wix>

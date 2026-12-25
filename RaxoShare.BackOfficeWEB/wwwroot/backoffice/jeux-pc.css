@@ -1,0 +1,75 @@
+/* Jeux PC : boîtiers en relief ou à plat, corrections. Les objets viennent de commun/repertoires.css. */
+.boite.plat .solide {
+    transform: none;
+}
+
+.boite.plat :is(.tranche, .cote) {
+    display: none;
+}
+
+.boite.plat .avant {
+    transform: none;
+    border-radius: calc(var(--u) * 7);
+    box-shadow: 0 12px 26px rgb(0 0 0 / 0.38);
+}
+
+.boite.plat .avant::after {
+    background: none;
+    box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.18);
+}
+
+.boite.plat .ombre {
+    display: none;
+}
+
+.objet.eteint .socle {
+    opacity: 0.42;
+}
+
+.attention,
+.objet small.attention {
+    color: var(--sun);
+    font-weight: 700;
+}
+
+.outils input[type='search'] {
+    flex: 1 1 260px;
+    border-radius: 26px;
+}
+
+.outils .muted {
+    flex: 0 1 auto;
+}
+
+.corrige {
+    --u: 1.5px;
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 44px;
+    align-items: start;
+}
+
+.corrige .vitrine-jeu {
+    padding: 26px 14px 10px;
+}
+
+.corrige p {
+    margin-top: 10px;
+    overflow-wrap: anywhere;
+}
+
+.corrige select {
+    width: 100%;
+}
+
+@media (max-width: 760px) {
+    .corrige {
+        grid-template-columns: 1fr;
+        gap: 20px;
+        --u: 1px;
+    }
+
+    .corrige .vitrine-jeu {
+        justify-self: center;
+    }
+}

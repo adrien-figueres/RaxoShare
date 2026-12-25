@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#2a1a26">
+<title>RaxoShare : vos jeux sur toutes vos machines</title>
+<meta name="description" content="Téléchargez le launcher RaxoShare pour installer et lancer les jeux de votre bibliothèque sur vos autres machines.">
+<link rel="icon" href="/commun/icone.svg">
+<link rel="stylesheet" href="/commun/raxo.css">
+<link rel="stylesheet" href="/site/site.css">
+</head>
+<body>
+<div id="fond" aria-hidden="true"><i></i><i></i><i></i></div>
+<div class="site">
+  <header><a class="logo" href="/">Raxo<b>Share</b></a><a class="btn" href="/admin.html">Administration</a></header>
+  <section class="hero">
+    <div>
+      <p id="accueil" class="accueil" hidden></p>
+      <h1>Vos jeux, sur toutes vos machines.</h1>
+      <p>Un PC garde la bibliothèque. Le launcher y prend le jeu choisi, avec son émulateur, et le lance sur votre machine.</p>
+      <div class="actions">
+        <a class="btn main grand" id="dl" href="/download/launcher.msi" hidden>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7.4 10.6 12 15.2l4.6-4.6M4.6 19.6h14.8"/></svg>Télécharger le launcher</a>
+        <a class="btn grand" id="apk" href="/download/android" hidden>App Android</a>
+      </div>
+      <p class="note" id="version">Pour Windows 11.</p>
+    </div>
+    <div class="trio" aria-hidden="true">
+      <span class="boite"><span class="solide"><span class="avant"><span class="motif m2"></span></span><span class="tranche"><b>RaxoShare</b></span><span class="cote"></span></span></span>
+      <span class="boite"><span class="solide"><span class="avant"><span class="motif m1"></span></span><span class="tranche"><b>RaxoShare</b></span><span class="cote"></span></span></span>
+      <span class="boite ds"><span class="solide"><span class="avant"><span class="motif m3"></span></span><span class="tranche"><b>RaxoShare</b></span><span class="cote"></span></span></span>
+    </div>
+  </section>
+
+  <section class="tour" aria-roledescription="carrousel" aria-label="Présentation du launcher">
+    <div class="piste" id="piste">
+      <article>
+        <div class="vue v1" aria-hidden="true"><div class="rayon"><span class="motif m1"></span><span class="motif m2"></span><span class="motif m3"></span><span class="motif m4"></span><span class="motif m1"></span></div><div class="rayon bas"><span class="motif m3"></span><span class="motif m4"></span><span class="motif m2"></span><span class="motif m1"></span><span class="motif m3"></span></div></div>
+        <div><h2>Un Store à vous</h2><p>Toute la bibliothèque du serveur, console par console : jaquettes, images, vidéos et notices.</p></div>
+      </article>
+      <article>
+        <div class="vue v2" aria-hidden="true"><span class="motif m2"></span><div class="barre"><i></i></div><small>Copie du jeu…</small></div>
+        <div><h2>Installez en un clic</h2><p>Le jeu et son émulateur sont copiés sur votre disque. Une copie interrompue reprend où elle s'était arrêtée.</p></div>
+      </article>
+      <article>
+        <div class="vue v3" aria-hidden="true"><p>Quelqu'un a battu le dernier boss ?</p><p class="moi">Oui, avec le bouclier !</p><p>Je relance ma partie ce soir.</p></div>
+        <div><h2>Retrouvez les autres</h2><p>Forums, messages privés, profils, captures et succès : voyez qui est en ligne et à quoi chacun joue.</p></div>
+      </article>
+      <article>
+        <div class="vue v4" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 2.8 19.6 5.6v5.6c0 4.8-3.2 8.2-7.6 10-4.4-1.8-7.6-5.2-7.6-10V5.6zM8.6 11.8l2.4 2.4 4.4-4.6"/></svg></div>
+        <div><h2>Tout reste chez vous</h2><p>Le serveur tourne sur un de vos PC. Les échanges sont chiffrés, et chaque machine peut être révoquée.</p></div>
+      </article>
+    </div>
+    <div class="points" id="points"></div>
+  </section>
+
+  <section class="etapes">
+    <h2>Commencer</h2>
+    <ol>
+      <li><strong>Téléchargez le launcher</strong><span>Il s'installe sans droits d'administrateur.</span></li>
+      <li><strong>Entrez l'adresse du serveur</strong><span><code id="adresse"></code></span></li>
+      <li><strong>Créez votre compte</strong><span>Demandez le code d'invitation à la personne qui gère ce serveur.</span></li>
+    </ol>
+  </section>
+  <footer>RaxoShare est destiné à votre usage personnel, avec des jeux dont vous possédez une copie.</footer>
+</div>
+<script src="/site/site.js"></script>
+</body>
+</html>

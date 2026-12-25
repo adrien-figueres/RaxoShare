@@ -1,0 +1,1290 @@
+/* Étagères, scène de l'accueil, présentoir du Store et fiche d'un jeu. */
+.bg {
+    position: absolute;
+    inset: 0;
+    overflow: hidden;
+    background: rgb(0 0 0 / 0.25);
+}
+
+.bg img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: 50% 25%;
+}
+
+.bg.soft img {
+    filter: blur(30px) saturate(1.3);
+    transform: scale(1.25);
+}
+
+.game-title img {
+    display: block;
+    max-width: 100%;
+    object-fit: contain;
+    object-position: left bottom;
+    filter: drop-shadow(0 6px 18px rgb(0 0 0 / 0.55));
+}
+
+.arrow {
+    position: absolute;
+    z-index: 21;
+    top: 50%;
+    translate: 0 -50%;
+    display: grid;
+    place-items: center;
+    width: 56px;
+    height: 56px;
+    border: 0;
+    border-radius: 50%;
+    background: var(--ink);
+    color: var(--deep);
+    box-shadow: 0 12px 30px rgb(0 0 0 / 0.4);
+    cursor: pointer;
+    transition:
+        transform 0.4s var(--bounce),
+        opacity 0.25s;
+}
+
+.arrow:hover {
+    transform: scale(1.14);
+}
+
+.arrow:active {
+    transform: scale(0.94);
+}
+
+.arrow span {
+    width: 13px;
+    height: 13px;
+    border: solid;
+    border-width: 3.5px 3.5px 0 0;
+    border-radius: 3px;
+    rotate: 45deg;
+    translate: -3px 0;
+}
+
+.arrow.prev {
+    left: 20px;
+}
+
+.arrow.next {
+    right: 20px;
+}
+
+.arrow.prev span {
+    rotate: -135deg;
+    translate: 3px 0;
+}
+
+/* Un jeu : sa boîte posée sur l'étagère, son titre dessous */
+.game {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    min-width: 0;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: inherit;
+    font: inherit;
+    text-align: center;
+    text-decoration: none;
+    cursor: pointer;
+}
+
+.rayon {
+    position: relative;
+    isolation: isolate;
+    display: flex;
+    align-items: flex-end;
+    justify-content: center;
+    width: 100%;
+    height: calc(var(--u) * (var(--haut, 190) + 6));
+    margin-bottom: 36px;
+}
+
+.rayon::before,
+.rayon::after {
+    content: '';
+    position: absolute;
+    z-index: -1;
+    left: calc(var(--gap) * -0.5);
+    right: calc(var(--gap) * -0.5);
+}
+
+/* La planche est opaque et chevauche sa voisine d'un pixel : aucun joint visible. */
+.rayon::after {
+    right: calc(var(--gap) * -0.5 - 1px);
+    top: calc(100% - 10px);
+    height: 22px;
+    background: linear-gradient(
+        color-mix(in oklab, var(--solid), var(--ink) 14%),
+        color-mix(in oklab, var(--solid), var(--ink) 34%) 62%,
+        color-mix(in oklab, var(--solid), var(--ink) 66%) 63%,
+        color-mix(in oklab, var(--solid), var(--ink) 44%)
+    );
+}
+
+.rayon::before {
+    top: calc(100% + 12px);
+    height: 16px;
+    background: linear-gradient(rgb(0 0 0 / 0.3), transparent);
+}
+
+.game .boite {
+    transition: transform 0.55s var(--bounce);
+}
+
+.game:is(:hover, :focus-visible) .boite {
+    transform: translateY(-14px) scale(1.05);
+}
+
+.game:is(:hover, :focus-visible) .ombre {
+    transform: translateY(14px) scale(0.86);
+    opacity: 0.55;
+}
+
+.game:active .boite {
+    transform: scale(0.97);
+}
+
+.game strong {
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+    max-width: 190px;
+    padding: 0 6px;
+    font-size: 16px;
+    line-height: 1.3;
+}
+
+.game > small {
+    margin-top: 5px;
+    color: var(--mut);
+    font-size: 15px;
+}
+
+.game > small.on {
+    color: var(--ok);
+}
+
+.games {
+    --gap: 24px;
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(calc(var(--u) * 158), 1fr));
+    gap: 44px var(--gap);
+    overflow-x: clip;
+    padding: 14px calc(var(--gap) / 2) 0;
+    margin: -14px calc(var(--gap) / -2) 0;
+}
+
+/* La dernière planche va jusqu'au bout de l'étagère */
+.games > :last-child .rayon::after,
+.games > :last-child .rayon::before,
+.courte > :last-child .rayon::after,
+.courte > :last-child .rayon::before {
+    right: -300vw;
+}
+
+.row.courte {
+    overflow: clip visible;
+}
+
+/* Rangées */
+.shelf header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 20px;
+}
+
+.more {
+    flex: none;
+    min-height: 42px;
+    padding: 0 20px;
+    border: 0;
+    border-radius: 21px;
+    display: inline-flex;
+    align-items: center;
+    background: var(--panel);
+    color: var(--ink);
+    font: 700 15px var(--text);
+    text-decoration: none;
+    cursor: pointer;
+    transition:
+        background 0.25s,
+        transform 0.35s var(--bounce);
+}
+
+.more:hover {
+    background: var(--panel2);
+    transform: translateY(-2px);
+}
+
+.rail {
+    position: relative;
+    margin: 0 calc(50% - 50cqw);
+}
+
+.row {
+    --gap: 26px;
+    --bord: max(var(--pad), calc(50cqw - 880px + var(--pad)));
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: calc(var(--u) * 158);
+    gap: var(--gap);
+    align-items: start;
+    justify-content: start;
+    overflow-x: auto;
+    padding: 24px var(--bord) 12px;
+    scroll-padding: 0 var(--bord);
+    scroll-snap-type: x proximity;
+    scrollbar-width: none;
+}
+
+.row > * {
+    scroll-snap-align: start;
+}
+
+.row.wides {
+    grid-auto-columns: min(400px, 82vw);
+    padding-top: 54px;
+}
+
+.row.stills {
+    grid-auto-columns: min(480px, 84vw);
+}
+
+.rail .arrow {
+    opacity: 0;
+}
+
+.rail:hover .arrow,
+.rail .arrow:focus-visible {
+    opacity: 1;
+}
+
+.still {
+    padding: 0;
+    border: 0;
+    border-radius: var(--r);
+    overflow: hidden;
+    background: rgb(0 0 0 / 0.32);
+    cursor: zoom-in;
+    aspect-ratio: 16/9;
+}
+
+.still img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    transition: transform 0.8s var(--smooth);
+}
+
+.still:hover img {
+    transform: scale(1.06);
+}
+
+/* Carte large : la boîte dépasse du décor */
+.wide {
+    --u: 1.14px;
+    position: relative;
+    display: flex;
+    align-items: flex-end;
+    gap: 22px;
+    width: 100%;
+    height: 206px;
+    padding: 22px 26px;
+    border: 0;
+    border-radius: var(--r);
+    background: none;
+    color: var(--ink);
+    font: inherit;
+    text-align: left;
+    text-decoration: none;
+    cursor: pointer;
+    isolation: isolate;
+    transition: transform 0.55s var(--bounce);
+}
+
+.wide:hover {
+    transform: translateY(-6px);
+}
+
+.wide > .bg {
+    z-index: -1;
+    border-radius: inherit;
+    box-shadow: 0 16px 36px rgb(0 0 0 / 0.28);
+}
+
+.wide > .bg::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(
+        80deg,
+        var(--deep) 8%,
+        color-mix(in oklab, var(--deep) 35%, transparent) 62%,
+        transparent
+    );
+}
+
+.wide .bg img {
+    transition: transform 1s var(--smooth);
+}
+
+.wide:hover .bg:not(.soft) img {
+    transform: scale(1.07);
+}
+
+.wide .boite {
+    transition: transform 0.55s var(--bounce);
+}
+
+.wide:hover > .boite {
+    transform: translateY(-12px) scale(1.05);
+}
+
+.wide .txt {
+    min-width: 0;
+    padding-bottom: 4px;
+}
+
+.wide strong {
+    display: block;
+    font: 600 22px/1.15 var(--display);
+}
+
+.wide strong img {
+    max-height: 74px;
+    max-width: min(160px, 100%);
+}
+
+.wide .txt small {
+    display: block;
+    margin-top: 6px;
+    color: var(--mut);
+    font-size: 15px;
+}
+
+/* Carte d'une console : trois boîtes en éventail */
+.console {
+    --u: 0.74px;
+    background: linear-gradient(
+        120deg,
+        oklch(0.52 0.15 var(--teinte)),
+        oklch(0.38 0.13 calc(var(--teinte) + 34))
+    );
+    box-shadow: 0 16px 36px rgb(0 0 0 / 0.28);
+}
+
+.console .txt {
+    position: relative;
+    z-index: 4;
+    max-width: 150px;
+}
+
+.console strong {
+    font-size: 27px;
+}
+
+.console .txt small {
+    color: rgb(255 250 245 / 0.9);
+}
+
+.eventail {
+    position: absolute;
+    right: 26px;
+    bottom: 26px;
+}
+
+.eventail .boite {
+    position: absolute;
+    bottom: 0;
+    right: 0;
+}
+
+.eventail .boite:is(.ds, .n3ds) {
+    --u: 0.64px;
+}
+
+.eventail .boite:nth-child(1) {
+    right: 92px;
+    rotate: -9deg;
+    --ry: 34deg;
+}
+
+.eventail .boite:nth-child(2) {
+    right: 46px;
+    bottom: 12px;
+}
+
+.eventail .boite:nth-child(3) {
+    rotate: 8deg;
+    --ry: 14deg;
+}
+
+.console:hover .boite {
+    transform: translateY(-16px);
+}
+
+.console:hover .boite:nth-child(1) {
+    transform: translate(-16px, -8px);
+}
+
+.console:hover .boite:nth-child(3) {
+    transform: translate(10px, -8px);
+}
+
+/* Scène de l'accueil */
+.stage {
+    --bas: 128px;
+    --bord: max(var(--pad), calc(50cqw - 880px + var(--pad)));
+    position: relative;
+    height: max(680px, 100vh);
+    margin-inline: calc(50% - 50cqw);
+    overflow: hidden;
+    touch-action: pan-y;
+}
+
+.page > .stage:first-child {
+    margin-top: -100px;
+}
+
+.stage > h1 {
+    position: absolute;
+    z-index: 3;
+    top: 104px;
+    left: var(--bord);
+    font-size: 27px;
+    text-shadow: 0 2px 14px rgb(0 0 0 / 0.45);
+}
+
+.slide {
+    position: absolute;
+    inset: 0;
+    opacity: 0;
+    visibility: hidden;
+    transition:
+        opacity 0.9s,
+        visibility 0.9s;
+}
+
+.slide.now {
+    opacity: 1;
+    visibility: visible;
+    z-index: 1;
+}
+
+.slide > .bg {
+    background: none;
+    mask: linear-gradient(#000 52%, transparent 97%);
+}
+
+.slide > .bg img {
+    transform: scale(1.1);
+    transition: transform 10s linear;
+}
+
+.slide.now > .bg img {
+    transform: none;
+}
+
+.slide > .bg.soft img {
+    transform: scale(1.3);
+}
+
+.slide > .bg::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(
+        90deg,
+        var(--deep),
+        color-mix(in oklab, var(--deep) 62%, transparent) 42%,
+        transparent 76%
+    );
+}
+
+.info {
+    position: absolute;
+    left: var(--bord);
+    bottom: calc(var(--bas) + 134px);
+    width: min(600px, 50cqw);
+}
+
+.info > * {
+    transform: translateX(-34px);
+    opacity: 0;
+    transition:
+        transform 0.9s var(--smooth),
+        opacity 0.6s;
+}
+
+.slide.now .info > * {
+    transform: none;
+    opacity: 1;
+    transition-delay: calc(0.15s + var(--i, 0) * 0.07s);
+}
+
+.info > :nth-child(2) {
+    --i: 1;
+}
+
+.info > :nth-child(3) {
+    --i: 2;
+}
+
+.info > :nth-child(4) {
+    --i: 3;
+}
+
+.info > :nth-child(5) {
+    --i: 4;
+}
+
+.kick {
+    color: var(--sun);
+    font-weight: 700;
+    font-size: 18px;
+    margin-bottom: 18px;
+}
+
+.info h2 {
+    font-size: clamp(38px, 5vw, 68px);
+}
+
+.info h2 img {
+    max-height: clamp(90px, 19vh, 180px);
+    max-width: min(460px, 100%);
+}
+
+.facts {
+    margin-top: 22px;
+    color: var(--ink);
+    font-weight: 600;
+}
+
+.info .notes {
+    margin-top: 10px;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+    color: var(--mut);
+}
+
+.info .actions {
+    margin-top: 28px;
+}
+
+.info .btn,
+.fiche .btn {
+    min-height: 54px;
+    padding: 0 30px;
+    border-radius: 27px;
+    font-size: 17px;
+}
+
+.info .btn:not(.main),
+.fiche .btn:not(.main) {
+    background: rgb(0 0 0 / 0.34);
+    backdrop-filter: blur(14px);
+}
+
+.info .btn:not(.main):hover,
+.fiche .btn:not(.main):hover {
+    background: rgb(0 0 0 / 0.5);
+}
+
+.vedette {
+    --u: clamp(1.5px, 0.235vh, 2.25px);
+    position: absolute;
+    right: calc(var(--bord) + 5cqw);
+    bottom: calc(var(--bas) + 60px);
+    text-decoration: none;
+}
+
+.vedette .boite {
+    --ry: 32deg;
+    animation: float 5s ease-in-out infinite alternate;
+}
+
+.vedette .ombre {
+    bottom: calc(var(--u) * -20);
+    opacity: 0.8;
+}
+
+.vedette .boite:is(.ds, .n3ds, .ps1) {
+    --u: clamp(2px, 0.31vh, 2.9px);
+}
+
+.vedette .solide {
+    transition: transform 1.5s var(--smooth);
+}
+
+.slide:not(.now) .vedette .solide {
+    transform: translateZ(calc(var(--d) * -0.5)) translateX(26vw) rotateY(-230deg);
+}
+
+.vedette .boite.suivi .solide {
+    transition-duration: 0.5s;
+}
+
+.thumbs {
+    --u: 0.36px;
+    position: absolute;
+    z-index: 3;
+    left: var(--bord);
+    right: var(--bord);
+    bottom: var(--bas);
+    display: flex;
+    align-items: flex-end;
+    gap: 8px;
+    pointer-events: none;
+}
+
+.thumbs > * {
+    pointer-events: auto;
+}
+
+.thumb {
+    position: relative;
+    display: flex;
+    align-items: flex-end;
+    justify-content: center;
+    width: 86px;
+    height: 98px;
+    padding: 0 0 17px;
+    border: 0;
+    background: none;
+    cursor: pointer;
+    opacity: 0.62;
+    transition:
+        width 0.5s var(--smooth),
+        opacity 0.3s;
+}
+
+.thumb .boite {
+    transition: transform 0.5s var(--bounce);
+}
+
+.thumb:hover {
+    opacity: 1;
+}
+
+.thumb:hover .boite {
+    transform: translateY(-5px);
+}
+
+.thumb[aria-current='true'] {
+    width: 134px;
+    opacity: 1;
+}
+
+.thumb[aria-current='true'] .boite {
+    transform: scale(1.16);
+    transform-origin: bottom;
+}
+
+.thumb::after,
+.thumb > i {
+    content: '';
+    position: absolute;
+    left: 5px;
+    right: 5px;
+    bottom: 0;
+    height: 5px;
+    border-radius: 3px;
+    background: rgb(255 246 238 / 0.28);
+}
+
+.thumb > i {
+    z-index: 1;
+    background: var(--sun);
+    transform-origin: left;
+    transform: scaleX(0);
+}
+
+.thumb[aria-current='true'] > i {
+    animation: fill 9s linear forwards;
+}
+
+@keyframes fill {
+    to {
+        transform: scaleX(1);
+    }
+}
+
+.stage:hover .thumb > i,
+.stage:has(:focus-visible) .thumb > i {
+    animation-play-state: paused;
+}
+
+.stage.paused .thumb[aria-current='true'] > i {
+    animation: none;
+    transform: none;
+}
+
+.pause {
+    display: grid;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+    margin: 0 0 14px 12px;
+    border: 0;
+    border-radius: 50%;
+    background: rgb(0 0 0 / 0.34);
+    backdrop-filter: blur(12px);
+    color: var(--ink);
+    cursor: pointer;
+}
+
+.pause:hover {
+    background: rgb(0 0 0 / 0.5);
+}
+
+.pause::before {
+    content: '';
+    width: 14px;
+    height: 15px;
+    border: solid;
+    border-width: 0 5px;
+    border-radius: 2px;
+}
+
+.paused .pause::before {
+    width: 0;
+    height: 0;
+    margin-left: 4px;
+    border: solid transparent;
+    border-width: 9px 0 9px 14px;
+    border-left-color: currentColor;
+}
+
+/* Présentoir du Store */
+.deck {
+    --u: 1.72px;
+    position: relative;
+    height: 510px;
+    margin-inline: calc(50% - 50cqw);
+    overflow: hidden;
+    touch-action: pan-y;
+}
+
+.glow {
+    position: absolute;
+    inset: 0;
+    mask: linear-gradient(transparent, #000 30%, #000 55%, transparent);
+}
+
+.glow .bg {
+    background: none;
+    animation: fondu 1s both;
+}
+
+.glow .bg img {
+    opacity: 0.5;
+    filter: blur(5px);
+    transform: scale(1.04);
+}
+
+.cards {
+    position: absolute;
+    inset: 26px 0 auto;
+    height: calc(var(--u) * 196);
+    perspective: 1500px;
+}
+
+.card {
+    --pas: 12.5cqw;
+    --creux: 9cqw;
+    position: absolute;
+    left: 50%;
+    bottom: 0;
+    transform-style: preserve-3d;
+    text-decoration: none;
+    transition:
+        transform 0.85s var(--smooth),
+        opacity 0.6s;
+    transform: translateX(calc(-50% + var(--s) * var(--creux) + var(--d1) * var(--pas)))
+        translateZ(calc(var(--a) * -120px));
+}
+
+.card .boite {
+    --ry: calc(var(--s) * -52deg);
+}
+
+.card .solide {
+    transition: transform 0.85s var(--smooth);
+}
+
+.card.now .boite {
+    --ry: 18deg;
+}
+
+.card.far {
+    opacity: 0;
+    pointer-events: none;
+}
+
+.deck-info {
+    position: absolute;
+    bottom: 24px;
+    left: var(--pad);
+    right: var(--pad);
+    text-align: center;
+    pointer-events: none;
+}
+
+.deck-info > * {
+    animation: monte 0.6s var(--smooth);
+}
+
+@keyframes monte {
+    from {
+        transform: translateY(16px);
+        opacity: 0;
+    }
+}
+
+.deck-info strong {
+    display: block;
+    margin-bottom: 6px;
+    font: 600 36px/1.15 var(--display);
+}
+
+.deck-info span {
+    display: block;
+    color: var(--mut);
+    font-weight: 600;
+}
+
+.deck .arrow {
+    top: 200px;
+}
+
+.deck .prev {
+    left: var(--pad);
+}
+
+.deck .next {
+    right: var(--pad);
+}
+
+.store-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 16px 24px;
+}
+
+.store-head h1 {
+    margin-right: auto;
+}
+
+.store-head input {
+    flex: 0 1 400px;
+    border-radius: 26px;
+    padding: 0 24px;
+}
+
+.page > .store-head + .chips {
+    margin-top: 28px;
+}
+
+.page > .chips + * {
+    margin-top: 36px;
+}
+
+.page > .chips + .vitrines:has(> .deck:first-child) {
+    margin-top: 4px;
+}
+
+.vitrines > * + * {
+    margin-top: var(--bloc);
+}
+
+/* Fiche d'un jeu */
+.scene {
+    position: absolute;
+    z-index: -1;
+    top: -72px;
+    left: calc(50% - 50cqw);
+    width: 100cqw;
+    height: min(96vh, 900px);
+    mask: linear-gradient(#000 45%, transparent);
+}
+
+.scene .bg {
+    background: none;
+}
+
+.scene .bg::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(
+        90deg,
+        var(--deep),
+        color-mix(in oklab, var(--deep) 45%, transparent) 65%,
+        color-mix(in oklab, var(--deep) 20%, transparent)
+    );
+}
+
+.scene .bg:not(.soft) img {
+    animation: recul 14s var(--smooth) both;
+}
+
+@keyframes recul {
+    from {
+        transform: scale(1.12);
+    }
+}
+
+.page > .scene + * {
+    margin-top: 0;
+}
+
+.retour {
+    background: rgb(0 0 0 / 0.34);
+    backdrop-filter: blur(14px);
+}
+
+.retour::before {
+    content: '';
+    width: 9px;
+    height: 9px;
+    border: solid;
+    border-width: 0 0 3px 3px;
+    border-radius: 2px;
+    rotate: 45deg;
+}
+
+.fiche {
+    --u: 2.05px;
+    display: grid;
+    grid-template-columns: auto 1fr;
+    gap: clamp(40px, 6vw, 104px);
+    align-items: center;
+    min-height: 440px;
+    padding: 16px 0 0 24px;
+}
+
+.page > .fiche {
+    margin-top: 40px;
+}
+
+.tourne {
+    display: grid;
+    justify-items: center;
+    gap: 44px;
+}
+
+.tourne .boite {
+    cursor: grab;
+    touch-action: pan-y;
+}
+
+.tourne .boite:active {
+    cursor: grabbing;
+}
+
+.tourne .boite.tenue .solide {
+    transition: none;
+}
+
+.tourne .btn {
+    min-height: 44px;
+    padding: 0 22px;
+    font-size: 15px;
+}
+
+.tourne .boite:is(.ds, .n3ds, .ps1) {
+    --u: 2.6px;
+}
+
+.fiche h1 {
+    font-size: clamp(38px, 5vw, 68px);
+}
+
+.fiche h1 img {
+    max-height: 190px;
+    max-width: min(520px, 100%);
+}
+
+.fiche .actions {
+    margin-top: 30px;
+}
+
+.fiche label {
+    margin-top: 24px;
+    justify-items: start;
+}
+
+.fiche progress {
+    display: block;
+    width: min(460px, 100%);
+    margin-top: 12px;
+}
+
+.fiche .suivi {
+    margin-top: 26px;
+    font-weight: 600;
+}
+
+.about {
+    display: grid;
+    grid-template-columns: 1fr minmax(280px, 400px);
+    gap: clamp(32px, 5vw, 80px);
+    align-items: start;
+}
+
+.about dl {
+    margin: 0;
+    grid-column: 2;
+    display: grid;
+    gap: 18px;
+}
+
+.about dl > div {
+    display: flex;
+    justify-content: space-between;
+    gap: 24px;
+}
+
+.about dt {
+    color: var(--mut);
+}
+
+.about dd {
+    margin: 0;
+    text-align: right;
+    font-weight: 700;
+}
+
+/* Changement de page : la boîte choisie glisse jusqu'à sa nouvelle place */
+::view-transition-group(cover) {
+    animation-duration: 0.65s;
+    animation-timing-function: cubic-bezier(0.22, 0.9, 0.24, 1);
+}
+
+::view-transition-old(root) {
+    animation: sort 0.22s ease both;
+}
+
+::view-transition-new(root) {
+    animation: entre 0.5s cubic-bezier(0.22, 0.9, 0.24, 1) both;
+}
+
+@keyframes sort {
+    to {
+        opacity: 0;
+    }
+}
+
+@keyframes entre {
+    from {
+        opacity: 0;
+        transform: translateY(22px);
+    }
+}
+
+/* Images en grand */
+.big {
+    width: 100vw;
+    max-width: 100vw;
+    height: 100dvh;
+    max-height: 100dvh;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    background: none;
+    overflow: hidden;
+}
+
+.big img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    padding: 32px clamp(12px, 7vw, 110px) 60px;
+    object-fit: contain;
+    animation: pop 0.45s var(--smooth);
+}
+
+.big small {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 20px;
+    text-align: center;
+    font-weight: 700;
+}
+
+@media (max-width: 860px) {
+    .stage {
+        --bas: 104px;
+        height: max(640px, 100dvh);
+    }
+
+    .slide > .bg::after {
+        background: linear-gradient(
+            color-mix(in oklab, var(--deep) 25%, transparent),
+            color-mix(in oklab, var(--deep) 88%, transparent) 62%,
+            var(--deep)
+        );
+    }
+
+    .stage > h1 {
+        top: 78px;
+        font-size: 23px;
+    }
+
+    .info {
+        width: auto;
+        right: var(--bord);
+        bottom: calc(var(--bas) + 48px);
+    }
+
+    .info h2 {
+        font-size: 32px;
+    }
+
+    .info h2 img {
+        max-height: 78px;
+        max-width: 230px;
+    }
+
+    .info .notes {
+        display: none;
+    }
+
+    .info .actions {
+        margin-top: 20px;
+    }
+
+    .info .actions .btn {
+        flex: 1 1 auto;
+        padding: 0 18px;
+    }
+
+    .kick {
+        margin-bottom: 12px;
+    }
+
+    .facts {
+        margin-top: 14px;
+        font-size: 15px;
+    }
+
+    .vedette {
+        --u: clamp(0.9px, 0.155vh, 1.3px);
+        left: 0;
+        right: 0;
+        bottom: auto;
+        top: 128px;
+        height: calc(var(--u) * 190);
+        display: flex;
+        align-items: flex-end;
+        justify-content: center;
+    }
+
+    .thumbs {
+        gap: 6px;
+    }
+
+    .thumb,
+    .thumb[aria-current='true'] {
+        flex: 1;
+        width: auto;
+        height: 34px;
+    }
+
+    .thumb .boite,
+    .pause {
+        display: none;
+    }
+
+    .thumb::after,
+    .thumb > i {
+        bottom: 14px;
+    }
+
+    .deck {
+        --u: 1.25px;
+        height: 440px;
+    }
+
+    .card {
+        --pas: 26cqw;
+        --creux: 18cqw;
+    }
+
+    .deck .arrow {
+        display: none;
+    }
+
+    .deck-info {
+        bottom: 28px;
+    }
+
+    .deck-info strong {
+        font-size: 27px;
+    }
+
+    .store-head input {
+        flex: 1 1 100%;
+    }
+
+    .tourne .boite:is(.ds, .n3ds, .ps1) {
+        --u: 1.8px;
+    }
+
+    .vedette .boite:is(.ds, .n3ds, .ps1) {
+        --u: clamp(1.2px, 0.2vh, 1.7px);
+    }
+
+    .fiche {
+        --u: 1.45px;
+        grid-template-columns: 1fr;
+        padding: 0;
+    }
+
+    .fiche .actions .btn {
+        flex: 1 1 100%;
+    }
+
+    .about {
+        grid-template-columns: 1fr;
+    }
+
+    .about dl {
+        grid-column: 1;
+    }
+
+    .chips {
+        flex-wrap: nowrap;
+        overflow-x: auto;
+        margin-right: calc(var(--pad) * -1);
+        padding-right: var(--pad);
+        scrollbar-width: none;
+    }
+
+    .chips .btn {
+        flex: none;
+    }
+
+    .wide {
+        height: 184px;
+    }
+}
+
+@media (hover: none) {
+    .rail .arrow {
+        display: none;
+    }
+}

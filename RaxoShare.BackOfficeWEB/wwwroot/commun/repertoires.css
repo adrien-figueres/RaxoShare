@@ -1,0 +1,847 @@
+/* Répertoires : pellicules, cassettes, disques, boîtiers et classeurs en relief. Les faces viennent de .boite (commun/raxo.css). */
+
+/* ---------- objets ---------- */
+.boite.dvd {
+    --case: #1c1b22;
+}
+
+.boite.vhs {
+    --cw: 104;
+    --ch: 188;
+    --cd: 25;
+    --case: #17161b;
+}
+
+.boite.cd {
+    --cw: 142;
+    --ch: 125;
+    --cd: 10;
+    --case: #c9d2d8;
+    --case-ink: #22242a;
+}
+
+.boite.tape {
+    --cw: 142;
+    --ch: 92;
+    --cd: 17;
+    --case: #2b2a31;
+}
+
+.boite.binder {
+    --cw: 150;
+    --ch: 114;
+    --cd: 20;
+    --case: #e79a3c;
+    --case-ink: #3b2106;
+}
+
+.boite.doc {
+    --cw: 112;
+    --ch: 150;
+    --cd: 5;
+    --case: #f3eee6;
+    --case-ink: #33262d;
+}
+
+.boite.photo {
+    --cw: 150;
+    --ch: 114;
+    --cd: 3;
+    --case: #f6f1ea;
+}
+
+.boite.photo .avant {
+    padding: calc(var(--u) * 7);
+}
+
+.boite.photo img,
+.boite:is(.dvd, .vhs, .cd, .jeu3d) .avant img {
+    object-fit: cover;
+}
+
+/* Disque : il sort du boîtier au survol */
+.solide > .galette {
+    inset: auto;
+    top: 50%;
+    left: 50%;
+    width: calc(var(--u) * 116);
+    height: calc(var(--u) * 116);
+    margin: calc(var(--u) * -58);
+    border-radius: 50%;
+    backface-visibility: visible;
+    transition: transform 0.7s var(--smooth);
+    background:
+        radial-gradient(circle, #15131a 0 6%, #cfd3dc 6.5% 9%, #f4f5fa 9.5% 17%, transparent 17.5%),
+        repeating-radial-gradient(circle, rgb(255 255 255 / 0.1) 0 1px, transparent 1px 4px),
+        conic-gradient(
+            from 20deg,
+            #dfe6f0,
+            #f6c9dc 12%,
+            #fff3c4 20%,
+            #c7f3dc 30%,
+            #c4dcff 40%,
+            #e6e9f2 50%,
+            #f6c9dc 62%,
+            #fff3c4 70%,
+            #c7f3dc 80%,
+            #c4dcff 90%,
+            #dfe6f0
+        );
+}
+
+:is(a, button):is(:hover, :focus-visible) .galette {
+    transform: translateX(46%) rotate(150deg);
+}
+
+/* Cassette vidéo : elle monte hors de son étui */
+.solide > .k7 {
+    inset: calc(var(--u) * 3) calc(var(--u) * 4);
+    border-radius: calc(var(--u) * 3);
+    background: linear-gradient(#2b2a32, #121116);
+    transition: transform 0.7s var(--smooth);
+}
+
+:is(a, button):is(:hover, :focus-visible) .k7 {
+    transform: translateY(-34%);
+}
+
+.k7::before {
+    content: '';
+    position: absolute;
+    inset: 7% 16% auto;
+    height: 26%;
+    border-radius: calc(var(--u) * 2);
+    border: calc(var(--u) * 1) solid #48464f;
+    background:
+        radial-gradient(
+            circle at 24% 50%,
+            #f5efe6 0 calc(var(--u) * 7),
+            #08070a calc(var(--u) * 7.5) calc(var(--u) * 15),
+            transparent calc(var(--u) * 15.5)
+        ),
+        radial-gradient(
+            circle at 76% 50%,
+            #f5efe6 0 calc(var(--u) * 7),
+            #08070a calc(var(--u) * 7.5) calc(var(--u) * 12),
+            transparent calc(var(--u) * 12.5)
+        ),
+        #312e38;
+}
+
+/* Étui sans affiche : bandes de couleur des cassettes vierges */
+.etui {
+    position: absolute;
+    inset: 0;
+    padding: 12% 11%;
+    color: #fff8f1;
+    background:
+        linear-gradient(
+            153deg,
+            transparent 47%,
+            #ffc861 47.3% 54%,
+            #ff7d55 54.3% 61%,
+            #e2476a 61.3% 68%,
+            #6c4bb8 68.3% 75%,
+            transparent 75.3%
+        ),
+        linear-gradient(#26222e, #15131a);
+    font: 600 calc(var(--u) * 14)/1.14 var(--display);
+    text-align: left;
+    overflow-wrap: anywhere;
+}
+
+.etui i {
+    position: absolute;
+    left: 11%;
+    bottom: 7%;
+    font: 800 calc(var(--u) * 15)/1 var(--text);
+}
+
+/* Cassette audio */
+.bande {
+    position: absolute;
+    inset: 0;
+    padding: 5% 6%;
+    background: linear-gradient(#3b3944, #26242c);
+    color: #2b0d04;
+}
+
+.bande b {
+    display: block;
+    height: 46%;
+    padding: 4% 6%;
+    border-radius: calc(var(--u) * 3) calc(var(--u) * 3) 0 0;
+    background: linear-gradient(transparent 62%, #e2476a 62% 78%, #ff7d55 78%), #fff3df;
+    font: 600 calc(var(--u) * 10)/1.1 var(--display);
+    text-align: left;
+    overflow: hidden;
+}
+
+.bande i {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    height: 30%;
+    padding: 0 22%;
+    background: #ff7d55;
+    border-radius: 0 0 calc(var(--u) * 3) calc(var(--u) * 3);
+    box-shadow:
+        inset 0 0 0 calc(var(--u) * 3) #ff7d55,
+        inset 0 0 0 40px #2a2731;
+}
+
+.bande i::before,
+.bande i::after {
+    content: '';
+    width: calc(var(--u) * 19);
+    height: calc(var(--u) * 19);
+    border-radius: 50%;
+    border: calc(var(--u) * 3.5) dashed #fff6ee;
+    background: #15131a;
+}
+
+:is(a, button):is(:hover, :focus-visible) .bande i::before,
+:is(a, button):is(:hover, :focus-visible) .bande i::after {
+    animation: bobine 2.4s linear infinite;
+}
+
+@keyframes bobine {
+    to {
+        transform: rotate(360deg);
+    }
+}
+
+/* Classeur et document */
+.rabat {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-end;
+    padding: 9%;
+    background: linear-gradient(165deg, #ffc25c, #ec9a3d 62%, #cf7826);
+    color: #3b2106;
+    font: 600 calc(var(--u) * 13)/1.12 var(--display);
+    text-align: left;
+    overflow-wrap: anywhere;
+}
+
+.rabat::before {
+    content: '';
+    position: absolute;
+    top: 9%;
+    left: 9%;
+    width: 34%;
+    height: 11%;
+    border-radius: calc(var(--u) * 3);
+    background: #fff4e0;
+}
+
+.page3d {
+    position: absolute;
+    inset: 0;
+    padding: 13% 12%;
+    background:
+        repeating-linear-gradient(
+                transparent 0 calc(var(--u) * 8),
+                rgb(60 40 50 / 0.16) calc(var(--u) * 8) calc(var(--u) * 9.4)
+            )
+            0 0 / 100% 100% content-box no-repeat,
+        linear-gradient(225deg, #dcd2c6 11%, #fbf8f3 11.5%);
+}
+
+.page3d b {
+    position: absolute;
+    left: 0;
+    bottom: 14%;
+    padding: calc(var(--u) * 5) calc(var(--u) * 9);
+    border-radius: 0 calc(var(--u) * 5) calc(var(--u) * 5) 0;
+    background: var(--teinte, #6b5a86);
+    color: #fff;
+    font: 800 calc(var(--u) * 17)/1 var(--text);
+}
+
+/* ---------- étagère de fichiers ---------- */
+.etagere {
+    --gap: 26px;
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(196px, 1fr));
+    gap: 40px var(--gap);
+    padding-top: 14px;
+}
+
+.objet {
+    position: relative;
+    min-width: 0;
+    text-align: center;
+}
+
+.objet > button.ouvre {
+    display: block;
+    width: 100%;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: inherit;
+    font: inherit;
+    cursor: pointer;
+}
+
+.socle {
+    position: relative;
+    isolation: isolate;
+    display: flex;
+    align-items: flex-end;
+    justify-content: center;
+    height: calc(var(--u) * 200);
+    margin-bottom: 34px;
+}
+
+.basse .socle {
+    height: calc(var(--u) * 134);
+}
+
+.socle::after {
+    content: '';
+    position: absolute;
+    z-index: -1;
+    left: calc(var(--gap) * -0.5);
+    right: calc(var(--gap) * -0.5 - 1px);
+    top: calc(100% - 10px);
+    height: 22px;
+    background: linear-gradient(
+        color-mix(in oklab, var(--solid), var(--ink) 14%),
+        color-mix(in oklab, var(--solid), var(--ink) 34%) 62%,
+        color-mix(in oklab, var(--solid), var(--ink) 66%) 63%,
+        color-mix(in oklab, var(--solid), var(--ink) 44%)
+    );
+    box-shadow: 0 14px 16px -8px rgb(0 0 0 / 0.4);
+}
+
+.objet .boite {
+    transition: transform 0.55s var(--bounce);
+}
+
+.ouvre:is(:hover, :focus-visible) .boite {
+    transform: translateY(-14px) scale(1.04);
+    --ry: 14deg;
+}
+
+.ouvre strong {
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+    font-size: 16px;
+    line-height: 1.3;
+    overflow-wrap: anywhere;
+}
+
+.objet small {
+    color: var(--mut);
+    font-size: 15px;
+}
+
+.gere {
+    display: flex;
+    justify-content: center;
+    gap: 6px;
+    margin-top: 8px;
+}
+
+.gere button,
+.gere a {
+    display: grid;
+    place-items: center;
+    width: 40px;
+    height: 40px;
+    border: 0;
+    border-radius: 20px;
+    background: var(--panel);
+    color: var(--ink);
+    cursor: pointer;
+    transition: background 0.25s;
+}
+
+.gere :is(button, a):hover {
+    background: var(--panel2);
+}
+
+.gere svg {
+    width: 19px !important;
+    height: 19px !important;
+}
+
+/* ---------- pellicule ---------- */
+.pellicules {
+    display: grid;
+    gap: 34px;
+}
+
+.pellicule {
+    --larg: 232px;
+    --pli: 17deg;
+    display: flex;
+    perspective: 1700px;
+    padding: 12px 0;
+}
+
+.vue {
+    flex: none;
+    position: relative;
+    width: var(--larg);
+    margin-inline: calc(var(--larg) * (cos(var(--pli)) - 1) / 2);
+    padding: 0;
+    border: 0;
+    background: none;
+    color: inherit;
+    font: inherit;
+    cursor: zoom-in;
+    transform: rotateY(var(--pli));
+    transition: transform 0.6s var(--smooth);
+}
+
+.vue:nth-of-type(even) {
+    transform: rotateY(calc(var(--pli) * -1));
+}
+
+.vue:is(:hover, :focus-visible) {
+    z-index: 2;
+    transform: translateZ(70px) rotateY(0deg);
+}
+
+.film {
+    display: block;
+    height: calc(var(--larg) * 0.84);
+    padding: calc(var(--larg) * 0.105) calc(var(--larg) * 0.035);
+    position: relative;
+    background: linear-gradient(90deg, #3a1d10, #22110b 20% 80%, #3a1d10);
+    box-shadow: inset 0 0 0 1px rgb(255 190 120 / 0.14);
+}
+
+.film::before,
+.film::after {
+    content: '';
+    position: absolute;
+    left: 0;
+    right: 0;
+    height: calc(var(--larg) * 0.048);
+    --trou: calc(var(--larg) / 8);
+    background:
+        radial-gradient(closest-side, #ffe9cf 0 100%, transparent),
+        linear-gradient(90deg, transparent 26%, #ffe9cf 26% 74%, transparent 74%);
+    background-size:
+        0 0,
+        var(--trou) 100%;
+    border-radius: 3px;
+    opacity: 0.92;
+}
+
+.film::before {
+    top: calc(var(--larg) * 0.028);
+}
+
+.film::after {
+    bottom: calc(var(--larg) * 0.028);
+}
+
+.film img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    border-radius: calc(var(--larg) * 0.018);
+    background: #0c0705;
+}
+
+.film em {
+    position: absolute;
+    z-index: 1;
+    bottom: calc(var(--larg) * 0.078);
+    left: 6%;
+    color: #ffb45e;
+    font:
+        700 calc(var(--larg) * 0.036)/1 Consolas,
+        monospace;
+    font-style: normal;
+}
+
+.amorce {
+    flex: none;
+    align-self: center;
+    position: relative;
+    z-index: 3;
+    width: 92px;
+    height: calc(var(--larg) * 0.92);
+    margin-right: -14px;
+    border-radius: 16px / 24px;
+    background: linear-gradient(90deg, #8f3a12, #ff9a4f 32%, #ffc861 46%, #e8641f 72%, #7d300d);
+    box-shadow: 0 20px 34px rgb(0 0 0 / 0.42);
+}
+
+.amorce::before,
+.amorce::after {
+    content: '';
+    position: absolute;
+    left: 0;
+    right: 0;
+    height: 24px;
+    border-radius: 50% / 100% 100% 0 0;
+    background: linear-gradient(90deg, #17151b, #6d6a78 40%, #17151b);
+}
+
+.amorce::before {
+    top: -5px;
+}
+
+.amorce::after {
+    bottom: -5px;
+    transform: scaleY(-1);
+}
+
+.amorce b {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    place-items: center;
+    writing-mode: vertical-rl;
+    color: #2b0d04;
+    font: 600 22px/1 var(--display);
+}
+
+.vue + .gere {
+    display: none;
+}
+
+.legende {
+    display: block;
+    margin-top: 10px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    color: var(--mut);
+    font-size: 14px;
+    font-weight: 600;
+}
+
+/* ---------- backoffice ---------- */
+.repertoires {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(360px, 100%), 1fr));
+    gap: 24px;
+}
+
+.repertoire {
+    --u: 0.92px;
+    position: relative;
+    display: grid;
+    grid-template-rows: 210px auto;
+    border-radius: 30px;
+    overflow: hidden;
+    background: var(--panel);
+}
+
+.repertoire > .decor {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border: 0;
+    padding: 0;
+    cursor: pointer;
+    overflow: hidden;
+    color: inherit;
+    background:
+        radial-gradient(circle at 50% 120%, rgb(255 246 238 / 0.2), transparent 60%),
+        linear-gradient(130deg, oklch(0.52 0.15 var(--teinte)), oklch(0.36 0.12 calc(var(--teinte) + 36)));
+}
+
+.repertoire .decor .boite {
+    margin: 0 -22px;
+    transition: transform 0.5s var(--bounce);
+}
+
+.repertoire .decor .boite:nth-child(1) {
+    --ry: 36deg;
+}
+
+.repertoire .decor .boite:nth-child(2) {
+    z-index: 1;
+    transform: translateY(-6px);
+}
+
+.repertoire .decor .boite:nth-child(3) {
+    --ry: -24deg;
+}
+
+.repertoire .decor:hover .boite {
+    transform: translateY(-10px);
+}
+
+.repertoire .pellicule {
+    --larg: 150px;
+}
+
+.repertoire .txt {
+    display: grid;
+    gap: 8px;
+    padding: 24px 26px 26px;
+    align-content: start;
+}
+
+.repertoire h3 {
+    font-size: 24px;
+}
+
+.repertoire p,
+.repertoire small {
+    color: var(--mut);
+    font-size: 15px;
+}
+
+.repertoire code {
+    font:
+        600 14px Consolas,
+        monospace;
+    overflow-wrap: anywhere;
+}
+
+.repertoire .actions {
+    margin-top: 8px;
+}
+
+.repertoire .btn,
+.outils .btn {
+    min-height: 42px;
+    padding: 0 18px;
+    border-radius: 21px;
+    font-size: 15px;
+}
+
+.outils {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 12px;
+}
+
+.outils .fil {
+    flex: 1 1 240px;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 10px;
+    font-weight: 700;
+}
+
+.outils .fil a {
+    text-decoration: none;
+    padding: 6px 0;
+}
+
+.outils .fil a:not(:last-child)::after {
+    content: '/';
+    margin-left: 10px;
+    color: var(--mut);
+}
+
+.depot {
+    border-radius: 34px;
+    outline: 3px dashed transparent;
+    outline-offset: 14px;
+    transition: outline-color 0.2s;
+}
+
+.depot.vise {
+    outline-color: var(--sun);
+}
+
+.envoi {
+    display: grid;
+    gap: 10px;
+}
+
+.envoi progress {
+    width: 100%;
+}
+
+.ask.large {
+    width: min(860px, calc(100vw - 32px));
+    max-height: calc(100dvh - 32px);
+    overflow: auto;
+}
+
+.choix {
+    --u: 0.46px;
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+    gap: 12px;
+    margin: 0;
+    padding: 0;
+    border: 0;
+}
+
+.choix legend {
+    padding: 0 0 8px;
+    font-size: 15px;
+    font-weight: 600;
+    color: var(--mut);
+}
+
+.choix label {
+    position: relative;
+    min-width: 0;
+    justify-items: center;
+    align-content: end;
+    gap: 14px;
+    min-height: 158px;
+    padding: 18px 8px 14px;
+    border-radius: 22px;
+    background: rgb(0 0 0 / 0.22);
+    color: var(--ink);
+    font-size: 16px;
+    text-align: center;
+    cursor: pointer;
+}
+
+.choix input {
+    position: absolute;
+    opacity: 0;
+    min-height: 0;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    cursor: pointer;
+}
+
+.choix label:has(:checked) {
+    background: var(--panel2);
+    box-shadow: inset 0 0 0 3px var(--sun);
+}
+
+.choix label:has(:focus-visible) {
+    outline: 3px solid var(--sun);
+    outline-offset: 3px;
+}
+
+.choix .pellicule {
+    --larg: 38px;
+    padding: 0 0 14px;
+}
+
+.choix .film em {
+    display: none;
+}
+
+.service {
+    padding: 28px 30px;
+    border-radius: var(--r);
+    background: var(--panel);
+    display: grid;
+    gap: 18px;
+    align-content: start;
+}
+
+.service header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+}
+
+.service p {
+    color: var(--mut);
+    font-size: 16px;
+}
+
+.trouvailles {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+    gap: 18px;
+    margin-top: 20px;
+}
+
+.trouvailles button {
+    display: grid;
+    gap: 8px;
+    align-content: start;
+    padding: 10px;
+    border: 0;
+    border-radius: 20px;
+    background: rgb(0 0 0 / 0.22);
+    color: inherit;
+    font: 700 15px/1.25 var(--text);
+    text-align: left;
+    cursor: pointer;
+}
+
+.trouvailles button:hover {
+    background: var(--panel2);
+}
+
+.trouvailles img {
+    width: 100%;
+    aspect-ratio: 2/3;
+    object-fit: cover;
+    border-radius: 13px;
+    background: rgb(0 0 0 / 0.3);
+}
+
+.trouvailles small {
+    display: block;
+    color: var(--mut);
+    font-weight: 600;
+}
+
+/* Lecture en grand */
+.lecteur {
+    width: min(1100px, calc(100vw - 24px));
+    max-width: none;
+    max-height: calc(100dvh - 24px);
+    padding: 0;
+    border: 0;
+    border-radius: 28px;
+    overflow: hidden;
+    background: #0d080b;
+    color: var(--ink);
+}
+
+.lecteur::backdrop {
+    background: rgb(16 7 14 / 0.86);
+}
+
+.lecteur :is(img, video) {
+    display: block;
+    width: 100%;
+    max-height: calc(100dvh - 130px);
+    object-fit: contain;
+}
+
+.lecteur audio {
+    display: block;
+    width: calc(100% - 48px);
+    margin: 34px 24px;
+}
+
+.lecteur footer {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 12px;
+    padding: 16px 22px;
+}
+
+.lecteur footer strong {
+    flex: 1 1 200px;
+    overflow-wrap: anywhere;
+}
+
+@media (max-width: 640px) {
+    .etagere {
+        grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+    }
+
+    .socle {
+        --u: 0.86px;
+    }
+}

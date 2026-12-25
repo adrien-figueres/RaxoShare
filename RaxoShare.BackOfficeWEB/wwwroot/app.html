@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#2a1a26">
+<title>RaxoShare</title>
+<link rel="icon" href="/commun/icone.svg">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="stylesheet" href="/commun/raxo.css">
+<link rel="stylesheet" href="/commun/bureau.css">
+<link rel="stylesheet" href="/commun/visuels.css">
+</head>
+<body class="os">
+<div id="boot" role="img" aria-label="RaxoShare">
+  <div class="lockup">
+    <svg viewBox="17 13 31 38" aria-hidden="true">
+      <path class="bar" d="M18 14h10v36H18z"/><path class="bowl" d="M27.9 14H34a12 12 0 0 1 0 24h-6.1z"/>
+      <path class="leg" d="M27.9 37.8 38 37l9 13H36z"/><circle class="dot" cx="32" cy="26" r="4"/>
+    </svg>
+    <div class="name"><span>RaxoShare</span></div>
+  </div>
+  <button id="boot-go" class="btn main" hidden>Démarrer</button>
+</div>
+<div id="fond" aria-hidden="true"><i></i><i></i><i></i></div>
+<section id="auth" class="auth" hidden></section>
+<div id="shell" hidden>
+  <header class="status">
+    <details id="menu"><summary><svg viewBox="17 13 31 38" aria-hidden="true"><path d="M18 14h10v36H18z"/><path d="M27.9 14H34a12 12 0 0 1 0 24h-6.1z"/><path d="M27.9 37.8 38 37l9 13H36z"/><circle cx="32" cy="26" r="4"/></svg>RaxoShare</summary><div class="pop"></div></details>
+    <a id="activity" href="#/devices" hidden><span></span><progress max="1" value="0" aria-label="Avancement"></progress></a>
+    <a id="online" class="end" href="#/community"></a>
+    <time id="clock"></time>
+  </header>
+  <main id="main"></main>
+  <nav id="dock" aria-label="Rubriques"></nav>
+</div>
+<dialog id="sheet" aria-label="Capture"></dialog>
+<dialog id="question" class="ask"></dialog>
+<div id="toast" role="status" hidden></div>
+<script src="/commun/interface.js"></script>
+<script src="/android/demarrage.js"></script>
+<script src="/commun/visuels.js"></script>
+<script src="/commun/administration.js"></script>
+<script src="/android/application.js"></script>
+</body>
+</html>

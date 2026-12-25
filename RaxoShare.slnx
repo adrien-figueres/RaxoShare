@@ -1,0 +1,11 @@
+<Solution>
+  <Project Path="RaxoShare.BackOfficeWEB/RaxoShare.BackOfficeWEB.csproj" />
+  <Project Path="RaxoShare.Commun/RaxoShare.Commun.csproj" />
+  <Project Path="RaxoShare.LauncherClient/Windows/RaxoShare.LauncherClient.csproj" />
+  <Folder Name="/RaxoShare.Network/">
+    <Project Path="RaxoShare.Network/Client/RaxoShare.Network.Client.csproj" />
+    <Project Path="RaxoShare.Network/Serveur/RaxoShare.Network.Serveur.csproj" />
+    <Project Path="RaxoShare.Network/Tests/RaxoShare.Network.Tests.csproj" />
+  </Folder>
+  <Project Path="RaxoShare.Setup/Assistant/RaxoShare.Setup.csproj" />
+</Solution>

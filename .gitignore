@@ -1,0 +1,11 @@
+bin/
+obj/
+releases/
+.env
+sauvegardes/
+stockage/
+/jeux/
+signature/
+.gradle/
+build/
+RaxoShare.LauncherClient/Android/local.properties

@@ -1,0 +1,30 @@
+plugins { id 'com.android.application' version '8.13.2' }
+
+// Version commune à tout RaxoShare.
+def v = (file('../../../Directory.Build.props').text =~ /<Version>(\d+)\.(\d+)\.(\d+)</)[0]
+// Clé de signature, hors du dépôt : Android n'accepte une mise à jour que signée avec la même clé.
+def keys = new Properties()
+def keyFile = file('../../../signature/android.properties')
+if (keyFile.exists()) keyFile.withInputStream { keys.load(it) }
+
+android {
+    namespace 'fr.raxoshare.app'
+    compileSdk 36
+    defaultConfig {
+        applicationId 'fr.raxoshare.app'
+        minSdk 29 // premier Android avec TLS 1.3
+        targetSdk 36
+        versionName "${v[1]}.${v[2]}.${v[3]}"
+        versionCode v[1].toInteger() * 10000 + v[2].toInteger() * 100 + v[3].toInteger()
+    }
+    signingConfigs {
+        release {
+            storeFile file('../../../signature/raxoshare.p12')
+            storePassword keys['motdepasse']
+            keyAlias 'raxoshare'
+            keyPassword keys['motdepasse']
+        }
+    }
+    buildTypes { release { signingConfig signingConfigs.release } }
+    compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
+}

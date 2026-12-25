@@ -1,0 +1,426 @@
+using Avalonia.Media.Imaging;
+using Avalonia.Threading;
+using RaxoShare.Commun;
+using RaxoShare.Network.Client;
+
+namespace RaxoShare.LauncherClient;
+
+/// <summary>
+/// Session ouverte : connexion, jeux, données affichées. Les événements arrivent sur le thread de l'interface.
+/// </summary>
+public sealed class SessionLauncher : IDisposable
+{
+    readonly Dictionary<string, Task<Bitmap?>> _images = [];
+    readonly Queue<string> _grandes = [];
+    readonly SemaphoreSlim _accesImages = new(6);
+    readonly DispatcherTimer _minuterie = new() { Interval = TimeSpan.FromSeconds(1) };
+    FonctionsWindows.CaptureKey? _toucheCapture;
+    int _tic;
+    bool _chargement;
+
+    public ReglagesLauncher Settings { get; private set; }
+    public ConnexionServeur Server { get; }
+    public GestionnaireJeux Games { get; }
+    public AgentDistant Agent { get; }
+    public LanceurEmulateurs Tools { get; }
+    public LedBlinky Led { get; }
+    public InfosServeur? Info { get; private set; }
+    public ProfilConnecte? Me { get; private set; }
+    public Catalogue? Catalog { get; private set; }
+    public Communaute? Community { get; private set; }
+
+    /// <summary>Accueil et Store composés dans le backoffice ; null tant que le serveur ne les a pas envoyés.</summary>
+    public VitrineAffichee? Vitrine { get; private set; }
+    readonly CancellationTokenSource _arret = new();
+
+    /// <summary>Augmente quand le profil doit être relu.</summary>
+    public int ProfileVersion { get; private set; }
+
+    public event Action? Changed;
+    public event Action<string>? Notice;
+    public event Action? Revoked;
+
+    public SessionLauncher(ReglagesLauncher reglages)
+    {
+        Settings = reglages;
+        Server = new(new Uri(reglages.Server), reglages.Fingerprint, reglages.Token);
+        Games = new(Server, reglages.Paths);
+        Agent = new(Server, Games);
+        Tools = new(Server, reglages.Folder);
+
+        Led = new(Path.Combine(Program.DataDir, "ledblinky.json"), message =>
+            SurFilPrincipal(() => Notice?.Invoke(message))
+        );
+
+        Games.Changed += () =>
+            SurFilPrincipal(() =>
+            {
+                ActualiserToucheCapture();
+                ActualiserLed();
+                Changed?.Invoke();
+            });
+
+        Agent.OnlineChanged += () =>
+            SurFilPrincipal(() =>
+            {
+                _tic = 0;
+                Changed?.Invoke();
+            });
+
+        Agent.Failed += message => SurFilPrincipal(() => Notice?.Invoke(message));
+        Agent.SessionsSent += () => SurFilPrincipal(ProfileChanged);
+        Agent.Revoked += () => SurFilPrincipal(() => Revoked?.Invoke());
+
+        _minuterie.Tick += async (_, _) =>
+        {
+            if (_tic++ % 10 == 0)
+            {
+                await RefreshAsync();
+            }
+
+            Changed?.Invoke();
+        };
+
+        Agent.Start();
+        _minuterie.Start();
+        SurveillerVitrine();
+    }
+
+    /// <summary>Garde une demande ouverte : ce qui est publié dans le backoffice s'affiche aussitôt.</summary>
+    async void SurveillerVitrine()
+    {
+        while (!_arret.IsCancellationRequested)
+        {
+            try
+            {
+                if (!Online)
+                {
+                    await Task.Delay(500, _arret.Token);
+                    continue;
+                }
+
+                if (
+                    await Server.VitrineAsync(Vitrine?.Version, _arret.Token) is not { } vitrine
+                    || _arret.IsCancellationRequested
+                )
+                {
+                    continue;
+                }
+
+                Vitrine = vitrine;
+                Changed?.Invoke();
+            }
+            catch (OperationCanceledException) when (_arret.IsCancellationRequested)
+            {
+                return;
+            }
+            catch (Exception)
+            {
+                // Serveur trop ancien, ou coupure : les pages d'origine ou les dernières reçues restent affichées.
+                try
+                {
+                    await Task.Delay(5000, _arret.Token);
+                }
+                catch (OperationCanceledException)
+                {
+                    return;
+                }
+            }
+        }
+    }
+
+    static void SurFilPrincipal(Action action) => Dispatcher.UIThread.Post(action);
+
+    public bool Online => Agent.Online;
+
+    public string OfflineText =>
+        Agent.Connecting ? "Connexion au serveur…" : "Serveur injoignable. Vos jeux installés restent disponibles.";
+
+    public bool CanInstall => Me?.CanInstall == true;
+
+    public void ProfileChanged()
+    {
+        ProfileVersion++;
+        _tic = 0;
+    }
+
+    public void Notify(string message) => Notice?.Invoke(message);
+
+    public bool UpdateAvailable =>
+        Info is { HasInstaller: true } infos
+        && Version.TryParse(infos.Version, out var numero)
+        && numero > new Version(typeof(SessionLauncher).Assembly.GetName().Version!.ToString(3));
+
+    /// <summary>
+    /// Tous les jeux connus : ceux du serveur, plus ceux installés ici même s'ils en ont été retirés.
+    /// </summary>
+    public List<InfosJeu> AllGames
+    {
+        get
+        {
+            var identifiants = Catalog?.Games.Select(jeu => jeu.Id).ToHashSet() ?? [];
+            return [.. Catalog?.Games ?? [], .. Games.InstalledGames().Where(jeu => !identifiants.Contains(jeu.Id))];
+        }
+    }
+
+    public InfosJeu? Game(string? id) => AllGames.FirstOrDefault(jeu => jeu.Id == id);
+
+    public async Task RefreshAsync()
+    {
+        if (_chargement || !Online)
+        {
+            return;
+        }
+
+        _chargement = true;
+
+        try
+        {
+            Community = await Server.CommunityAsync();
+            var demandes = _changementsTheme;
+            var moi = await Server.MeAsync();
+            // Réponse partie avant un changement de thème : elle porte encore l'ancien.
+            Me = demandes == _changementsTheme ? moi : moi with { Theme = Me?.Theme };
+
+            // Le catalogue change rarement : une fois par minute suffit.
+            if (Catalog is null || _tic % 60 == 1)
+            {
+                Info = await Server.InfoAsync();
+                var catalogue = await Server.CatalogAsync();
+
+                if (Catalog is null || !Catalog.Games.SequenceEqual(catalogue.Games))
+                {
+                    Catalog = catalogue;
+                }
+            }
+        }
+        catch (Exception)
+        {
+            // l'état « hors ligne » est géré par l'agent ; nouvel essai au prochain passage
+        }
+
+        _chargement = false;
+        Changed?.Invoke();
+    }
+
+    int _changementsTheme;
+
+    /// <summary>Enregistre le thème dans le compte : il suit l'utilisateur sur ses autres PC.</summary>
+    public async Task SetThemeAsync(string id)
+    {
+        await Server.SetThemeAsync(id);
+        _changementsTheme++;
+        Me = Me! with { Theme = id };
+        Save(Settings with { Theme = id });
+    }
+
+    public void Save(ReglagesLauncher reglages)
+    {
+        Settings = reglages;
+        reglages.Save(Program.SettingsFile);
+    }
+
+    /// <summary>Enregistre les répertoires choisis ; ils servent dès la prochaine installation.</summary>
+    public void SetFolders(Dictionary<string, string>? choisis)
+    {
+        Save(Settings with { Folders = choisis });
+        Games.Folders = Settings.Paths;
+    }
+
+    // ---------- images ----------
+    public Task<Bitmap?> Cover(InfosJeu jeu, int largeur = 420)
+    {
+        if (jeu.HasCover)
+        {
+            return Charger($"cover/{jeu.Id}/{largeur}", largeur, () => Server.CoverAsync(jeu.Id));
+        }
+
+        return Task.FromResult<Bitmap?>(null);
+    }
+
+    public Task<Bitmap?> Art(InfosJeu jeu, string nom, int largeur) =>
+        Charger($"art/{jeu.Id}/{nom}/{largeur}", largeur, () => Server.ArtAsync(jeu.Id, nom));
+
+    /// <summary>Jaquette réduite à quelques points : agrandie, elle donne un fond flou sans calcul.</summary>
+    public Task<Bitmap?> Blur(InfosJeu jeu)
+    {
+        var cle = $"blur/{jeu.Id}";
+        return _images.TryGetValue(cle, out var tache) ? tache : _images[cle] = Executer();
+
+        async Task<Bitmap?> Executer()
+        {
+            if (await Cover(jeu) is { } image)
+            {
+                return image.CreateScaledBitmap(new(8, 10), BitmapInterpolationMode.HighQuality);
+            }
+
+            return null;
+        }
+    }
+
+    public Task<Bitmap?> Media(string? nom, int largeur)
+    {
+        if (nom is null)
+        {
+            return Task.FromResult<Bitmap?>(null);
+        }
+
+        return Charger($"media/{nom}/{largeur}", largeur, () => Server.MediaAsync(nom));
+    }
+
+    /// <summary>Image d'un élément de répertoire ; stamp change quand elle est remplacée.</summary>
+    public Task<Bitmap?> ShareThumb(string partage, string chemin, string horodatage, int largeur) =>
+        Charger($"share/{partage}/{chemin}/{horodatage}/{largeur}", largeur, () =>
+            Server.ShareThumbAsync(partage, chemin, largeur)
+        );
+
+    /// <summary>Image d'un bloc, à l'adresse donnée par le serveur.</summary>
+    public Task<Bitmap?> Picture(string adresse, int largeur) =>
+        Charger($"bloc/{adresse}/{largeur}", largeur, () => Server.PictureAsync(adresse, largeur));
+
+    Task<Bitmap?> Charger(string cle, int largeur, Func<Task<byte[]>> obtenir)
+    {
+        if (_images.TryGetValue(cle, out var tache))
+        {
+            return tache;
+        }
+
+        // Les grands fonds pèsent plusieurs Mo : seuls les derniers restent en mémoire.
+        if (largeur >= 1000)
+        {
+            _grandes.Enqueue(cle);
+
+            if (_grandes.Count > 10)
+            {
+                _images.Remove(_grandes.Dequeue());
+            }
+        }
+
+        return _images[cle] = Executer();
+
+        async Task<Bitmap?> Executer()
+        {
+            await _accesImages.WaitAsync();
+
+            try
+            {
+                var octets = await obtenir();
+                return await Task.Run(() => Bitmap.DecodeToWidth(new MemoryStream(octets), largeur));
+            }
+            catch (Exception)
+            {
+                SurFilPrincipal(() => _images.Remove(cle));
+                return null;
+            }
+            finally
+            {
+                _accesImages.Release();
+            }
+        }
+    }
+
+    // ---------- services ----------
+    void ActualiserLed()
+    {
+        var id = Games.Tracker.PlayingId;
+
+        if (id is null)
+        {
+            Led.Playing(null, "", "");
+        }
+        else if (Tools.Local(id) is { } jeu)
+        {
+            Led.Playing(
+                id,
+                jeu.Plan.Tool.Id == IdentifiantsEmulateurs.Mame ? jeu.Plan.Rom : jeu.Plan.Title,
+                jeu.Plan.Tool.Id == IdentifiantsEmulateurs.Mame ? "MAME" : "DOSBox"
+            );
+        }
+        else
+        {
+            Led.Playing(id, Games.RomName(id) ?? Games.Tracker.PlayingTitle ?? id, Game(id)?.Platform ?? "");
+        }
+    }
+
+    readonly Dictionary<string, (DateTime At, Task<JeuRetro?> Task)> _retro = [];
+
+    /// <summary>Succès d'un jeu, relus au plus toutes les cinq minutes.</summary>
+    public Task<JeuRetro?> Retro(InfosJeu jeu)
+    {
+        if (_retro.TryGetValue(jeu.Id, out var recherche) && DateTime.UtcNow - recherche.At < TimeSpan.FromMinutes(5))
+        {
+            return recherche.Task;
+        }
+
+        _retro[jeu.Id] = (DateTime.UtcNow, Executer());
+        return _retro[jeu.Id].Task;
+
+        async Task<JeuRetro?> Executer()
+        {
+            try
+            {
+                return await Server.RetroGameAsync(jeu.Id);
+            }
+            catch (Exception)
+            {
+                return null;
+            }
+        }
+    }
+
+    public void ForgetRetro() => _retro.Clear();
+
+    public Task<Bitmap?> RetroBadge(string nom) => Charger("retro/" + nom, 128, () => Server.RetroBadgeAsync(nom));
+
+    // ---------- captures ----------
+    void ActualiserToucheCapture()
+    {
+        if (Games.Tracker.PlayingId is null)
+        {
+            _toucheCapture?.Dispose();
+            _toucheCapture = null;
+        }
+        else if (_toucheCapture is null)
+        {
+            _toucheCapture = new(Capture);
+
+            if (!_toucheCapture.Registered)
+            {
+                Notice?.Invoke("Ctrl+F12 est déjà pris par une autre application : les captures sont indisponibles.");
+            }
+        }
+    }
+
+    void Capture()
+    {
+        var suivi = Games.Tracker;
+
+        try
+        {
+            var fichier = suivi.NewCapturePath();
+
+            if (suivi.ProcessId is not { } idProcessus || !FonctionsWindows.CaptureGame(idProcessus, fichier))
+            {
+                return;
+            }
+
+            suivi.AddCapture(fichier);
+            FonctionsWindows.Play("capture");
+        }
+        catch (Exception erreur)
+        {
+            SurFilPrincipal(() => Notice?.Invoke("Capture impossible : " + erreur.Message));
+        }
+    }
+
+    public void Dispose()
+    {
+        _arret.Cancel();
+        _minuterie.Stop();
+        _toucheCapture?.Dispose();
+        Led.Dispose();
+        Agent.Dispose();
+        Games.Dispose();
+        Server.Dispose();
+    }
+}

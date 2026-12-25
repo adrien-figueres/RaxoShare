@@ -1,0 +1,78 @@
+<Styles xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+  <!-- Boutons de navigation des thèmes, composés dans CadreNavigation.cs. « on » marque la rubrique ouverte. -->
+  <Style Selector="Button.nav Path"><Setter Property="Stroke" Value="{Binding $parent[Button].Foreground}"/></Style>
+
+  <!-- Aurora -->
+  <Style Selector="Button.gachette"><Setter Property="Background" Value="{DynamicResource Veil5}"/><Setter Property="Foreground" Value="{DynamicResource Ink}"/><Setter Property="Padding" Value="13,3"/><Setter Property="FontSize" Value="13"/></Style>
+  <Style Selector="Button.onglet"><Setter Property="Background" Value="Transparent"/><Setter Property="Foreground" Value="{DynamicResource Mut}"/><Setter Property="FontSize" Value="15"/><Setter Property="FontWeight" Value="Normal"/><Setter Property="Padding" Value="10,8"/><Setter Property="BorderThickness" Value="0,0,0,3"/><Setter Property="BorderBrush" Value="Transparent"/><Setter Property="CornerRadius" Value="0"/></Style>
+  <Style Selector="Button.onglet:pointerover /template/ ContentPresenter"><Setter Property="Background" Value="{DynamicResource Veil1}"/><Setter Property="Foreground" Value="{DynamicResource Ink}"/></Style>
+  <Style Selector="Button.onglet.on"><Setter Property="Foreground" Value="{DynamicResource Ink}"/><Setter Property="BorderBrush" Value="{DynamicResource Acc}"/><Setter Property="FontWeight" Value="Bold"/></Style>
+
+  <!-- Lames -->
+  <Style Selector="Button.lame"><Setter Property="Foreground" Value="White"/><Setter Property="Padding" Value="0"/><Setter Property="VerticalAlignment" Value="Stretch"/><Setter Property="HorizontalContentAlignment" Value="Center"/><Setter Property="VerticalContentAlignment" Value="Center"/><Setter Property="FontSize" Value="17"/><Setter Property="BorderThickness" Value="1"/><Setter Property="BorderBrush" Value="#80FFFFFF"/></Style>
+  <Style Selector="Button.lame:pointerover /template/ ContentPresenter"><Setter Property="Background" Value="{Binding $parent[Button].Background}"/><Setter Property="Foreground" Value="White"/><Setter Property="BorderBrush" Value="White"/></Style>
+  <Style Selector="Button.lame.on"><Setter Property="FontSize" Value="22"/></Style>
+
+  <!-- Chaînes -->
+  <Style Selector="Button.rond"><Setter Property="Width" Value="76"/><Setter Property="Height" Value="76"/><Setter Property="CornerRadius" Value="38"/><Setter Property="Background" Value="White"/><Setter Property="Foreground" Value="#59656d"/><Setter Property="BorderThickness" Value="4"/><Setter Property="BorderBrush" Value="#b9c5cc"/><Setter Property="Padding" Value="0"/><Setter Property="HorizontalContentAlignment" Value="Center"/><Setter Property="VerticalContentAlignment" Value="Center"/></Style>
+  <Style Selector="Button.rond.on"><Setter Property="Foreground" Value="#0b78a3"/><Setter Property="BorderBrush" Value="#2fb4e6"/></Style>
+  <Style Selector="Button.rond:pointerover"><Setter Property="RenderTransform" Value="scale(1.08)"/></Style>
+  <Style Selector="Button.rond:pointerover /template/ ContentPresenter"><Setter Property="Background" Value="White"/><Setter Property="Foreground" Value="#0b78a3"/><Setter Property="BorderBrush" Value="#2fb4e6"/></Style>
+
+  <!-- Monde des blocs -->
+  <Style Selector="Button.bloc"><Setter Property="Width" Value="60"/><Setter Property="Height" Value="60"/><Setter Property="CornerRadius" Value="5"/><Setter Property="Background" Value="#ffc22e"/><Setter Property="Foreground" Value="#5a2a06"/><Setter Property="BorderThickness" Value="4"/><Setter Property="BorderBrush" Value="#5a2a06"/><Setter Property="Padding" Value="0"/><Setter Property="HorizontalContentAlignment" Value="Center"/><Setter Property="VerticalContentAlignment" Value="Center"/></Style>
+  <Style Selector="Button.bloc:pointerover"><Setter Property="RenderTransform" Value="translateY(-14px)"/></Style>
+  <Style Selector="Button.bloc:pointerover /template/ ContentPresenter"><Setter Property="Background" Value="#ffe07a"/><Setter Property="Foreground" Value="#5a2a06"/><Setter Property="BorderBrush" Value="#5a2a06"/></Style>
+  <Style Selector="Button.bloc.on"><Setter Property="Background" Value="#d3261f"/><Setter Property="Foreground" Value="White"/><Setter Property="RenderTransform" Value="translateY(-10px)"/></Style>
+  <Style Selector="Button.bloc.on:pointerover /template/ ContentPresenter"><Setter Property="Background" Value="#d3261f"/><Setter Property="Foreground" Value="White"/></Style>
+
+  <!-- Zone émeraude -->
+  <Style Selector="Button.plaque"><Setter Property="Background" Value="#1f56c8"/><Setter Property="Foreground" Value="White"/><Setter Property="CornerRadius" Value="0"/><Setter Property="Height" Value="42"/><Setter Property="Padding" Value="12,0"/><Setter Property="FontSize" Value="13"/><Setter Property="FontWeight" Value="ExtraBold"/><Setter Property="VerticalContentAlignment" Value="Center"/></Style>
+  <Style Selector="Button.plaque:pointerover /template/ ContentPresenter"><Setter Property="Background" Value="#c9211c"/><Setter Property="Foreground" Value="White"/></Style>
+  <Style Selector="Button.plaque.on"><Setter Property="Background" Value="#ffd21f"/><Setter Property="Foreground" Value="#1b2a5c"/></Style>
+  <Style Selector="Button.plaque.on:pointerover /template/ ContentPresenter"><Setter Property="Background" Value="#ffd21f"/><Setter Property="Foreground" Value="#1b2a5c"/></Style>
+
+  <!-- Vice -->
+  <Style Selector="Button.pause"><Setter Property="Background" Value="#80100022"/><Setter Property="Foreground" Value="{DynamicResource Mut}"/><Setter Property="CornerRadius" Value="0"/><Setter Property="HorizontalAlignment" Value="Stretch"/><Setter Property="HorizontalContentAlignment" Value="Left"/><Setter Property="VerticalContentAlignment" Value="Center"/><Setter Property="Height" Value="44"/><Setter Property="Padding" Value="12,0"/><Setter Property="FontSize" Value="14"/><Setter Property="BorderThickness" Value="0,4,0,0"/><Setter Property="BorderBrush" Value="#80ff5fae"/></Style>
+  <Style Selector="Button.pause:pointerover /template/ ContentPresenter"><Setter Property="Background" Value="#B3100022"/><Setter Property="Foreground" Value="White"/><Setter Property="BorderBrush" Value="#ff5fae"/></Style>
+  <Style Selector="Button.pause.on"><Setter Property="Background" Value="#fff2fb"/><Setter Property="Foreground" Value="#2b0019"/><Setter Property="BorderBrush" Value="#ff5fae"/></Style>
+  <Style Selector="Button.pause.on:pointerover /template/ ContentPresenter"><Setter Property="Background" Value="#fff2fb"/><Setter Property="Foreground" Value="#2b0019"/></Style>
+
+  <!-- Parchemin -->
+  <Style Selector="Button.signet"><Setter Property="Width" Value="62"/><Setter Property="Height" Value="56"/><Setter Property="HorizontalAlignment" Value="Left"/><Setter Property="CornerRadius" Value="0,28,28,0"/><Setter Property="Background" Value="#7c3527"/><Setter Property="Foreground" Value="#fbeccb"/><Setter Property="BorderThickness" Value="0,2,2,2"/><Setter Property="BorderBrush" Value="#c79a4b"/><Setter Property="Padding" Value="0"/><Setter Property="HorizontalContentAlignment" Value="Center"/><Setter Property="VerticalContentAlignment" Value="Center"/>
+    <Setter Property="Transitions"><Transitions><DoubleTransition Property="Width" Duration="0:0:0.2" Easing="CubicEaseOut"/></Transitions></Setter></Style>
+  <Style Selector="Button.signet:pointerover"><Setter Property="Width" Value="70"/></Style>
+  <Style Selector="Button.signet:pointerover /template/ ContentPresenter"><Setter Property="Background" Value="#96442f"/><Setter Property="Foreground" Value="White"/><Setter Property="BorderBrush" Value="#c79a4b"/></Style>
+  <Style Selector="Button.signet.on"><Setter Property="Width" Value="78"/><Setter Property="Background" Value="#2b5f35"/></Style>
+  <Style Selector="Button.signet.on:pointerover /template/ ContentPresenter"><Setter Property="Background" Value="#2b5f35"/></Style>
+
+  <!-- Clair -->
+  <Style Selector="Button.cote"><Setter Property="Background" Value="Transparent"/><Setter Property="Foreground" Value="{DynamicResource Mut}"/><Setter Property="HorizontalAlignment" Value="Stretch"/><Setter Property="HorizontalContentAlignment" Value="Left"/><Setter Property="VerticalContentAlignment" Value="Center"/><Setter Property="Height" Value="46"/><Setter Property="Padding" Value="13,0"/><Setter Property="CornerRadius" Value="10"/><Setter Property="FontSize" Value="15"/><Setter Property="FontWeight" Value="SemiBold"/></Style>
+  <Style Selector="Button.cote:pointerover /template/ ContentPresenter"><Setter Property="Background" Value="#f0f2f5"/><Setter Property="Foreground" Value="{DynamicResource Ink}"/></Style>
+  <Style Selector="Button.cote.on"><Setter Property="Background" Value="#e8effd"/><Setter Property="Foreground" Value="{DynamicResource Acc}"/></Style>
+  <Style Selector="Button.cote.on:pointerover /template/ ContentPresenter"><Setter Property="Background" Value="#e8effd"/><Setter Property="Foreground" Value="{DynamicResource Acc}"/></Style>
+
+  <!-- Nuit, et retour de la croix -->
+  <Style Selector="Button.mot, Button.lien"><Setter Property="Background" Value="Transparent"/><Setter Property="Foreground" Value="{DynamicResource Mut}"/><Setter Property="Padding" Value="0,8"/><Setter Property="CornerRadius" Value="0"/><Setter Property="FontSize" Value="16"/><Setter Property="FontWeight" Value="Normal"/></Style>
+  <Style Selector="Button.mot:pointerover /template/ ContentPresenter, Button.lien:pointerover /template/ ContentPresenter"><Setter Property="Background" Value="Transparent"/><Setter Property="Foreground" Value="{DynamicResource Ink}"/></Style>
+  <Style Selector="Button.mot.on"><Setter Property="Foreground" Value="{DynamicResource Ink}"/><Setter Property="FontWeight" Value="SemiBold"/></Style>
+
+  <!-- Terminal -->
+  <Style Selector="Button.touche"><Setter Property="Background" Value="Transparent"/><Setter Property="Foreground" Value="{DynamicResource Ink}"/><Setter Property="CornerRadius" Value="0"/><Setter Property="HorizontalAlignment" Value="Stretch"/><Setter Property="Height" Value="34"/><Setter Property="Padding" Value="8,0"/><Setter Property="VerticalContentAlignment" Value="Center"/><Setter Property="FontSize" Value="13"/><Setter Property="FontWeight" Value="Normal"/></Style>
+  <Style Selector="Button.touche:pointerover /template/ ContentPresenter"><Setter Property="Background" Value="{DynamicResource Veil5}"/><Setter Property="Foreground" Value="{DynamicResource Ink}"/></Style>
+  <Style Selector="Button.touche TextBlock.cle"><Setter Property="Foreground" Value="{DynamicResource Focus}"/></Style>
+  <Style Selector="Button.touche.on"><Setter Property="Background" Value="{DynamicResource Acc}"/><Setter Property="Foreground" Value="{DynamicResource AccInk}"/></Style>
+  <Style Selector="Button.touche.on:pointerover /template/ ContentPresenter"><Setter Property="Background" Value="{DynamicResource Acc}"/><Setter Property="Foreground" Value="{DynamicResource AccInk}"/></Style>
+  <Style Selector="Button.touche.on TextBlock.cle"><Setter Property="Foreground" Value="{DynamicResource AccInk}"/></Style>
+
+  <!-- Éléments des accueils (Accueils.cs) -->
+  <Style Selector="Button.brut"><Setter Property="HorizontalAlignment" Value="Stretch"/><Setter Property="VerticalAlignment" Value="Stretch"/><Setter Property="Background" Value="Transparent"/><Setter Property="Padding" Value="0"/><Setter Property="CornerRadius" Value="0"/><Setter Property="Foreground" Value="{DynamicResource Ink}"/><Setter Property="HorizontalContentAlignment" Value="Stretch"/><Setter Property="VerticalContentAlignment" Value="Stretch"/></Style>
+  <Style Selector="Button.brut:pointerover /template/ ContentPresenter, Button.brut:pressed /template/ ContentPresenter"><Setter Property="Background" Value="Transparent"/><Setter Property="Foreground" Value="{DynamicResource Ink}"/></Style>
+  <Style Selector="Button.grandit:pointerover"><Setter Property="RenderTransform" Value="scale(1.05)"/><Setter Property="ZIndex" Value="5"/></Style>
+  <Style Selector="Button.ligne"><Setter Property="Background" Value="{DynamicResource Veil1}"/><Setter Property="Foreground" Value="{DynamicResource Ink}"/><Setter Property="HorizontalAlignment" Value="Stretch"/><Setter Property="HorizontalContentAlignment" Value="Stretch"/><Setter Property="Padding" Value="20,13"/><Setter Property="CornerRadius" Value="{DynamicResource RSmall}"/></Style>
+  <Style Selector="Button.ligne:pointerover /template/ ContentPresenter"><Setter Property="Background" Value="{DynamicResource Acc}"/><Setter Property="Foreground" Value="{DynamicResource AccInk}"/></Style>
+  <Style Selector="ListBox.table"><Setter Property="Background" Value="Transparent"/><Setter Property="Padding" Value="0"/></Style>
+  <Style Selector="ListBox.table ListBoxItem"><Setter Property="Padding" Value="10,5"/><Setter Property="MinHeight" Value="0"/><Setter Property="CornerRadius" Value="0"/><Setter Property="Foreground" Value="{DynamicResource Ink}"/></Style>
+  <Style Selector="ListBox.table ListBoxItem:pointerover /template/ ContentPresenter"><Setter Property="Background" Value="{DynamicResource Veil3}"/><Setter Property="Foreground" Value="{DynamicResource Ink}"/></Style>
+  <Style Selector="ListBox.table ListBoxItem:selected /template/ ContentPresenter"><Setter Property="Background" Value="{DynamicResource Acc}"/><Setter Property="Foreground" Value="{DynamicResource AccInk}"/></Style>
+</Styles>

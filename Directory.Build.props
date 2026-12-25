@@ -1,0 +1,7 @@
+<Project>
+  <!-- Version unique du serveur, du launcher, des installateurs et de l'app Android. -->
+  <PropertyGroup>
+    <Version>0.17.1</Version>
+    <Company>RaxoShare</Company>
+  </PropertyGroup>
+</Project>

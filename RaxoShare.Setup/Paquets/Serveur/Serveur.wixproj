@@ -1,0 +1,16 @@
+<Project Sdk="WixToolset.Sdk/5.0.2">
+  <PropertyGroup>
+    <OutputName>RaxoShare-Serveur</OutputName>
+    <InstallerPlatform>x64</InstallerPlatform>
+    <Cultures>fr-FR,en-US</Cultures>
+    <DefineConstants>Version=$(Version);Publie=$(Publie);Releases=$(Releases)</DefineConstants>
+    <DefaultCompressionLevel>high</DefaultCompressionLevel>
+    <DebugType>none</DebugType>
+    <!-- ICE38, 43 et 57 : le menu Démarrer est ici commun à tous les utilisateurs. ICE61 : réinstaller la même version est permis. -->
+    <SuppressIces>ICE38;ICE43;ICE57;ICE61</SuppressIces>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="WixToolset.Util.wixext" Version="5.0.2" />
+    <PackageReference Include="WixToolset.Firewall.wixext" Version="5.0.2" />
+  </ItemGroup>
+</Project>
