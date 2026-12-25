@@ -1,0 +1,65 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 360" role="img" aria-label="RaxoShare : vos jeux, sur toutes vos machines">
+  <defs>
+    <linearGradient id="fond" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#5a2740"/>
+      <stop offset="1" stop-color="#2c1322"/>
+    </linearGradient>
+    <clipPath id="cadre"><rect width="1200" height="360" rx="28"/></clipPath>
+  </defs>
+  <g clip-path="url(#cadre)">
+    <rect width="1200" height="360" fill="url(#fond)"/>
+    <circle cx="1010" cy="170" r="250" fill="#ff7d55" opacity=".08"/>
+    <circle cx="1010" cy="170" r="170" fill="#ff7d55" opacity=".10"/>
+
+    <!-- Logo -->
+    <svg x="70" y="96" width="132" height="132" viewBox="0 0 64 64">
+      <rect width="64" height="64" rx="17" fill="#74344f"/>
+      <path d="M18 50V14h16a12 12 0 0 1 4 23l9 13H36l-8-12v12z" fill="#ff7d55" stroke="#ff7d55" stroke-width="2.4" stroke-linejoin="round"/>
+      <circle cx="32" cy="26" r="4" fill="#74344f"/>
+    </svg>
+    <g font-family="Fredoka, Nunito, 'Segoe UI', Arial, sans-serif">
+      <text x="232" y="164" font-size="76" font-weight="700" fill="#fff">RaxoShare</text>
+      <text x="236" y="212" font-size="28" fill="#ffc9b5">Vos jeux, sur toutes vos machines.</text>
+    </g>
+
+    <!-- Écran -->
+    <g>
+      <rect x="800" y="70" width="290" height="186" rx="16" fill="#1d0c16"/>
+      <rect x="812" y="82" width="266" height="162" rx="8" fill="#74344f"/>
+      <path d="M925 256h40l8 30h-56z" fill="#1d0c16"/>
+      <rect x="890" y="282" width="110" height="12" rx="6" fill="#1d0c16"/>
+      <!-- Étagère de jeux -->
+      <rect x="834" y="108" width="50" height="72" rx="6" fill="#ff7d55"/>
+      <rect x="894" y="108" width="50" height="72" rx="6" fill="#ffd166"/>
+      <rect x="954" y="108" width="50" height="72" rx="6" fill="#5cc8b0"/>
+      <rect x="1014" y="108" width="42" height="72" rx="6" fill="#8ea6ff"/>
+      <rect x="826" y="184" width="238" height="8" rx="4" fill="#2c1322"/>
+      <path d="M852 132l18 12-18 12z" fill="#fff"/>
+      <circle cx="919" cy="144" r="11" fill="#fff"/>
+      <path d="M979 131l13 24h-26z" fill="#fff"/>
+      <rect x="1025" y="134" width="20" height="20" rx="3" fill="#fff"/>
+      <rect x="834" y="208" width="96" height="16" rx="8" fill="#ff7d55"/>
+    </g>
+
+    <!-- Téléphone -->
+    <g>
+      <rect x="1062" y="166" width="82" height="144" rx="15" fill="#1d0c16" stroke="#5a2740" stroke-width="3"/>
+      <rect x="1071" y="180" width="64" height="112" rx="6" fill="#74344f"/>
+      <rect x="1078" y="188" width="22" height="32" rx="4" fill="#ffd166"/>
+      <rect x="1106" y="188" width="22" height="32" rx="4" fill="#5cc8b0"/>
+      <rect x="1078" y="228" width="22" height="32" rx="4" fill="#8ea6ff"/>
+      <rect x="1106" y="228" width="22" height="32" rx="4" fill="#ff7d55"/>
+      <rect x="1078" y="270" width="50" height="10" rx="5" fill="#ffc9b5"/>
+    </g>
+
+    <!-- Manette -->
+    <g transform="translate(716 226)">
+      <path d="M34 0h82c22 0 34 20 34 52 0 24-10 34-22 34-14 0-20-22-32-22H54c-12 0-18 22-32 22C10 86 0 76 0 52 0 20 12 0 34 0z" fill="#ff7d55"/>
+      <path d="M36 18h10v9h9v10h-9v9H36v-9h-9V27h9z" fill="#5a2740"/>
+      <circle cx="106" cy="22" r="6" fill="#5a2740"/>
+      <circle cx="106" cy="42" r="6" fill="#5a2740"/>
+      <circle cx="96" cy="32" r="6" fill="#5a2740"/>
+      <circle cx="116" cy="32" r="6" fill="#5a2740"/>
+    </g>
+  </g>
+</svg>

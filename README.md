@@ -1,1 +1,66 @@
-# RaxoShare
+<p align="center">
+  <img src="docs/banniere.svg" alt="RaxoShare : vos jeux, sur toutes vos machines" width="100%">
+</p>
+
+<p align="center">
+  <img src="https://img.shields.io/badge/version-0.17.1-ff7d55?style=flat-square" alt="Version 0.17.1">
+  <img src="https://img.shields.io/badge/.NET-10-5a2740?style=flat-square&logo=dotnet&logoColor=white" alt=".NET 10">
+  <img src="https://img.shields.io/badge/Launcher-Windows-5a2740?style=flat-square" alt="Launcher Windows">
+  <img src="https://img.shields.io/badge/App-Android%2010+-5a2740?style=flat-square&logo=android&logoColor=white" alt="App Android 10 et plus">
+  <img src="https://img.shields.io/badge/Serveur-Windows%20%7C%20Docker-5a2740?style=flat-square&logo=docker&logoColor=white" alt="Serveur Windows ou Docker">
+</p>
+
+RaxoShare transforme votre PC en serveur de jeux privé : votre bibliothèque reste chez vous, et vos proches y accèdent depuis leur PC ou leur téléphone.
+
+## ✨ Fonctionnalités
+
+| | |
+|---|---|
+| 🎮 **Bibliothèque** | Jeux PC, rétro, DOS et arcade, installés en un clic |
+| 🛍️ **Store** | Un accueil et un Store à composer soi-même dans l'éditeur |
+| 💬 **Communauté** | Profils, forums, messages privés et succès RetroAchievements |
+| 📁 **Partage** | Dossiers partagés façon NAS, avec des droits par rôle |
+| 🎨 **Thèmes** | Plusieurs ambiances et accueils pour le launcher |
+| 🔒 **Sécurité** | TLS 1.3, certificat Let's Encrypt et sauvegardes chiffrées |
+
+## 🏗️ Fonctionnement
+
+```mermaid
+flowchart LR
+    B["📚 Vos jeux"] --> S(["🖥️ Serveur RaxoShare"])
+    S <-->|TLS 1.3| W["🎮 Launcher Windows"]
+    S <-->|TLS 1.3| A["📱 App Android"]
+    S <-->|TLS 1.3| N["🌐 Site et backoffice"]
+```
+
+## 🚀 Installation du serveur
+
+**🪟 Windows** : lancez `RaxoShare-Serveur-Setup.exe` et suivez les étapes.
+
+**🐳 Docker** : créez un fichier `.env` à la racine du projet :
+
+```ini
+# Disque contenant les dossiers Launchbox et Emulateurs
+RAXO_LIBRARY=E:
+# Noms ou adresses du serveur
+RAXO_HOSTS=192.168.1.10
+```
+
+```sh
+docker compose up -d --build
+docker logs raxoshare   # code d'installation et empreinte du certificat
+```
+
+Le backoffice s'ouvre ensuite sur `https://<serveur>:8443/admin.html`.
+
+## 🛠️ Développement
+
+```powershell
+# Construire les installateurs, sans toucher au serveur ni au launcher de ce PC
+powershell -ExecutionPolicy Bypass -File Construire.ps1 -SansServeur -SansLauncher
+
+# Lancer les tests
+dotnet test RaxoShare.Network/Tests
+```
+
+📖 Architecture, réglages et conventions : [LISEZMOI.md](LISEZMOI.md)
