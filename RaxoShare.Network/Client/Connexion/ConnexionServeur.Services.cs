@@ -60,6 +60,40 @@ public sealed partial class ConnexionServeur
     public Task<byte[]> RetroBadgeAsync(string nom, CancellationToken annulation = default) =>
         LireOctetsAsync("api/retro/badges/" + Uri.EscapeDataString(nom), annulation);
 
+    static string CheminReglages(string id) => "api/emulator-settings/" + Uri.EscapeDataString(id);
+
+    public Task<List<InfosReglagesEmulateur>> EmulatorSettingsListAsync(CancellationToken annulation = default) =>
+        LireAsync<List<InfosReglagesEmulateur>>("api/emulator-settings", annulation);
+
+    /// <summary>Réglages partagés d'un émulateur ; null s'il n'y en a pas, ou si le serveur est trop ancien.</summary>
+    public async Task<ReglagesEmulateur?> EmulatorSettingsAsync(string id, CancellationToken annulation = default)
+    {
+        try
+        {
+            return await LireAsync<ReglagesEmulateur>(CheminReglages(id), annulation);
+        }
+        catch (ErreurServeurException erreur) when (erreur.Status == System.Net.HttpStatusCode.NotFound)
+        {
+            return null;
+        }
+    }
+
+    public Task ShareEmulatorSettingsAsync(
+        string id,
+        List<FichierReglages> fichiers,
+        bool automatique = false,
+        CancellationToken annulation = default
+    ) =>
+        PublierAsync(
+            CheminReglages(id) + (automatique ? "?auto=true" : ""),
+            new DemandeReglagesEmulateur(fichiers),
+            annulation,
+            HttpMethod.Put
+        );
+
+    public Task RemoveEmulatorSettingsAsync(string id, CancellationToken annulation = default) =>
+        SupprimerAsync(CheminReglages(id), annulation);
+
     public Task<List<AdministrationEmulateur>> ToolsAsync(CancellationToken annulation = default) =>
         LireAsync<List<AdministrationEmulateur>>("api/admin/tools", annulation);
 

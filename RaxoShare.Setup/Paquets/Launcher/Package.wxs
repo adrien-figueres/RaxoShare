@@ -41,6 +41,8 @@
       <Component Directory="APPDIR">
         <File Id="LauncherExe" Source="$(Publie)\RaxoShare.exe" />
         <Shortcut Id="Menu" Directory="ProgramMenuFolder" Name="RaxoShare" Icon="Raxo.ico" />
+        <!-- Nom et icône des notifications, écrits par le launcher (NotificationsWindows.cs). -->
+        <RemoveRegistryKey Root="HKCU" Key="Software\Classes\AppUserModelId\RaxoShare.Launcher" Action="removeOnUninstall" />
       </Component>
       <Component Directory="APPDIR" Guid="5D0F0C77-9E0A-4D2C-8C1B-6E3F4B1A2C90" Condition="AUTOSTART = &quot;1&quot;" Transitive="yes">
         <RegistryValue Root="HKCU" Key="Software\Microsoft\Windows\CurrentVersion\Run" Name="RaxoShare" Type="string" Value="&quot;[APPDIR]RaxoShare.exe&quot; --minimized" />

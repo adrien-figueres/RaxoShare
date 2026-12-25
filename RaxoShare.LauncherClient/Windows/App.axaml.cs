@@ -44,6 +44,15 @@ public class App : Application
 
             fenetre.QuitRequested += Quitter;
 
+            NotificationsWindows.Register();
+
+            NotificationsWindows.Clicked += nouveaute =>
+                Dispatcher.UIThread.Post(() =>
+                {
+                    Afficher();
+                    fenetre.Open(nouveaute);
+                });
+
             var ouvrir = new NativeMenuItem("Ouvrir RaxoShare");
             ouvrir.Click += (_, _) => Afficher();
             var quitter = new NativeMenuItem("Quitter");

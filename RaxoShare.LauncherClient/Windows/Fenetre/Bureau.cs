@@ -98,7 +98,6 @@ sealed class Bureau : UserControl
     readonly HashSet<string> _signale = [];
     Page _page;
     string? _moi;
-    int _derniersNonLus;
 
     public SessionLauncher Session { get; }
 
@@ -479,16 +478,6 @@ sealed class Bureau : UserControl
 
         var nonLus = Session.Me?.Unread ?? 0;
 
-        if (
-            nonLus > _derniersNonLus
-            && _page is not PageMessages
-            && _page is not PageConversation
-        )
-        {
-            Notify(nonLus == 1 ? "Vous avez un nouveau message." : $"Vous avez {nonLus} messages non lus.");
-        }
-
-        _derniersNonLus = nonLus;
         _nonLus.IsVisible = nonLus > 0;
         _texteNonLus.Text = nonLus > 99 ? "99+" : nonLus.ToString();
 
@@ -538,6 +527,62 @@ sealed class Bureau : UserControl
                 _ => new PageAccueil(this),
             }
         );
+    }
+
+    /// <summary>Vrai si la fenêtre est affichée et au premier plan.</summary>
+    public bool Watched => _fenetre.Watched;
+
+    /// <summary>Ouvre la page dont parle une notification ; Retour ramène à sa rubrique.</summary>
+    public void Open(Nouveaute nouveaute)
+    {
+        _superposition.IsVisible = false;
+
+        Open(
+            nouveaute.Kind switch
+            {
+                TypesNouveaute.Message => "messages",
+                TypesNouveaute.Game => "store",
+                TypesNouveaute.Forum => "community",
+                TypesNouveaute.Install => "library",
+                TypesNouveaute.Update => "settings",
+                _ => "home",
+            }
+        );
+
+        if (nouveaute.Target is not { } id)
+        {
+            return;
+        }
+
+        Page? page = nouveaute.Kind switch
+        {
+            TypesNouveaute.Message => new PageConversation(this, id),
+            TypesNouveaute.Game or TypesNouveaute.Install => new PageJeu(this, id),
+            TypesNouveaute.Forum => new PageSujet(this, id),
+            TypesNouveaute.News => new PageArticle(this, id),
+            _ => null,
+        };
+
+        if (page is not null)
+        {
+            Go(page);
+        }
+    }
+
+    /// <summary>Annonce dans la fenêtre, sauf ce que la page en cours montre déjà.</summary>
+    public void Announce(Nouveaute nouveaute)
+    {
+        var dejaVisible = nouveaute.Kind switch
+        {
+            TypesNouveaute.Message => _page is PageMessages or PageConversation,
+            TypesNouveaute.Forum => _page.Section == "community",
+            _ => nouveaute.Failed, // les échecs sont signalés par Actualiser
+        };
+
+        if (!dejaVisible)
+        {
+            Notify($"{nouveaute.Title} : {nouveaute.Text}");
+        }
     }
 
     public void Go(Page page)

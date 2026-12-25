@@ -75,7 +75,8 @@ sealed class PageConversation(Bureau bureau, string idInterlocuteur) : Page(bure
 
     protected override void Tick()
     {
-        if (DateTime.UtcNow < _suivant)
+        // Lire la conversation marque ses messages comme lus : en arrière-plan, c'est une notification qui les annonce.
+        if (DateTime.UtcNow < _suivant || (_horodatage != "" && !Shell.Watched))
         {
             return;
         }

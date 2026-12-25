@@ -69,6 +69,9 @@ public sealed class GestionnaireJeux : IDisposable
     public string Root => _racine;
     public SuiviParties Tracker { get; }
 
+    /// <summary>Réglages des émulateurs sur ce PC.</summary>
+    public ReglagesEmulateurs EmulatorSettings { get; init; } = new();
+
     public GestionnaireJeux(ConnexionServeur serveur, string racine)
         : this(serveur, new RepertoiresLocaux(racine)) { }
 
@@ -406,6 +409,8 @@ public sealed class GestionnaireJeux : IDisposable
                     Enregistrer();
                 }
             }
+
+            await PoserReglagesAsync(tache, lancement, annulation);
         }
 
         await CopierAsync(
@@ -422,6 +427,79 @@ public sealed class GestionnaireJeux : IDisposable
             _etat.Games[tache.GameId] = jeu;
             Enregistrer();
         }
+    }
+
+    // ---------- réglages des émulateurs ----------
+    /// <summary>Pose les réglages partagés, si l'émulateur n'a jamais été réglé sur ce PC.</summary>
+    async Task PoserReglagesAsync(Job tache, ParametresLancement lancement, CancellationToken annulation)
+    {
+        if (
+            !ReglagesEmulateurs.IsKnown(lancement.Exe)
+            || await _serveur.EmulatorSettingsAsync(lancement.EmulatorId, annulation) is not { } reglages
+        )
+        {
+            return;
+        }
+
+        tache.Step = "Réglages de l'émulateur";
+
+        try
+        {
+            EmulatorSettings.Write(
+                lancement.Exe,
+                CheminLocal(PlaceEmulateur(lancement.EmulatorId), lancement.Exe),
+                reglages.Files,
+                remplacer: false
+            );
+        }
+        catch (Exception erreur) when (erreur is IOException or UnauthorizedAccessException)
+        {
+            // Dossier protégé par Windows : le jeu s'installe quand même, avec les réglages d'origine de l'émulateur.
+        }
+    }
+
+    /// <summary>Programme de l'émulateur sur ce PC, ou null s'il n'a pas été installé par le launcher.</summary>
+    string? ProgrammeInstalle(InfosEmulateur emulateur)
+    {
+        lock (_verrou)
+        {
+            if (emulateur.Program is null || !_etat.Emulators.Contains(emulateur.Id))
+            {
+                return null;
+            }
+        }
+
+        var chemin = CheminLocal(PlaceEmulateur(emulateur.Id), emulateur.Program);
+        return File.Exists(chemin) ? chemin : null;
+    }
+
+    public bool IsEmulatorInstalled(InfosEmulateur emulateur) => ProgrammeInstalle(emulateur) is not null;
+
+    /// <summary>Réglages de cet émulateur sur ce PC, prêts à être envoyés.</summary>
+    public List<FichierReglages> ReadSettings(InfosEmulateur emulateur) =>
+        EmulatorSettings.Read(emulateur.Program ?? "", ProgrammeInstalle(emulateur));
+
+    /// <summary>Remplace les réglages de ce PC par ceux du serveur, à la demande de l'utilisateur.</summary>
+    public async Task TakeSettingsAsync(InfosEmulateur emulateur, CancellationToken annulation = default)
+    {
+        if (ProgrammeInstalle(emulateur) is not { } executable)
+        {
+            throw new InvalidOperationException("Installez d'abord un jeu de cet émulateur.");
+        }
+
+        if (Tracker.PlayingId is not null)
+        {
+            throw new InvalidOperationException("Quittez d'abord le jeu en cours.");
+        }
+
+        var reglages =
+            await _serveur.EmulatorSettingsAsync(emulateur.Id, annulation)
+            ?? throw new InvalidOperationException("Ces réglages ne sont plus partagés.");
+
+        await Task.Run(
+            () => EmulatorSettings.Write(emulateur.Program!, executable, reglages.Files, remplacer: true),
+            annulation
+        );
     }
 
     async Task CopierAsync(

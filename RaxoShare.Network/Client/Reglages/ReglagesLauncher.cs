@@ -22,6 +22,12 @@ public sealed record ReglagesLauncher(
     /// <summary>Répertoires choisis par type de contenu ; null : tous gardent celui d'origine.</summary>
     public Dictionary<string, string>? Folders { get; init; }
 
+    /// <summary>Notifications refusées (voir TypesNouveaute) ; null : toutes sont affichées.</summary>
+    public List<string>? Muted { get; init; }
+
+    /// <summary>Envoyer les réglages des émulateurs de ce PC dès qu'ils changent (administrateurs).</summary>
+    public bool ShareEmulators { get; init; }
+
     [JsonIgnore]
     public RepertoiresLocaux Paths => new(Folder, Folders);
 

@@ -121,8 +121,10 @@ public sealed partial class Bibliotheque
             .Where(fichier => masque || !config.IsHidden(fichier.FullName))
             .ToList();
 
-        var infos = new InfosEmulateur(id, Texte(fiche, "Title") ?? id, fichiers.Sum(fichier => fichier.Length));
-        var manifeste = new ManifesteEmulateur(infos, CheminRelatif(programme.FullName)!, [.. fichiers.Select(Entree)]);
+        var chemin = CheminRelatif(programme.FullName)!;
+        var taille = fichiers.Sum(fichier => fichier.Length);
+        var infos = new InfosEmulateur(id, Texte(fiche, "Title") ?? id, taille, chemin);
+        var manifeste = new ManifesteEmulateur(infos, chemin, [.. fichiers.Select(Entree)]);
 
         if (masque)
         {

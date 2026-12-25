@@ -18,6 +18,12 @@ function Test-Exit($what)
 $version = ([xml](Get-Content Directory.Build.props -Raw)).Project.PropertyGroup.Version
 $releases = "$PSScriptRoot\releases"
 
+# Affichée 00.000.000. Windows Installer refuse une mineure au-delà de 255.
+if ($version -notmatch '^(0|[1-9]\d?)\.(0|[1-9]\d{0,2})\.(0|[1-9]\d{0,2})$' -or [int]$Matches[2] -gt 255)
+{
+    throw "Version $version refusée dans Directory.Build.props : 99.255.999 au plus, sans zéros devant."
+}
+
 function Publish-App($project, $name)
 {
     if (Test-Path "$releases\$name")

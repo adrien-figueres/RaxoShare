@@ -1,5 +1,6 @@
 <Project>
   <!-- Version unique du serveur, du launcher, des installateurs et de l'app Android. -->
+  <!-- Ici sans zéros devant : 0.17.1 s'affiche 00.017.001. Limites : 99.255.999 (Windows Installer refuse une mineure au-delà de 255). -->
   <PropertyGroup>
     <Version>0.17.1</Version>
     <Company>RaxoShare</Company>

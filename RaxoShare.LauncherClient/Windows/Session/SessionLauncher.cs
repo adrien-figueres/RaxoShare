@@ -23,6 +23,7 @@ public sealed class SessionLauncher : IDisposable
     public GestionnaireJeux Games { get; }
     public AgentDistant Agent { get; }
     public LanceurEmulateurs Tools { get; }
+    public PartageReglages Sharing { get; }
     public LedBlinky Led { get; }
     public InfosServeur? Info { get; private set; }
     public ProfilConnecte? Me { get; private set; }
@@ -40,6 +41,14 @@ public sealed class SessionLauncher : IDisposable
     public event Action<string>? Notice;
     public event Action? Revoked;
 
+    /// <summary>Quelque chose de neuf à annoncer, et que l'utilisateur n'a pas refusé dans les réglages.</summary>
+    public event Action<Nouveaute>? Arrived;
+
+    VeilleNouveautes? _veille;
+    Catalogue? _catalogueVu;
+    VitrineAffichee? _vitrineVue;
+    readonly Dictionary<string, string> _tachesVues = [];
+
     public SessionLauncher(ReglagesLauncher reglages)
     {
         Settings = reglages;
@@ -47,6 +56,7 @@ public sealed class SessionLauncher : IDisposable
         Games = new(Server, reglages.Paths);
         Agent = new(Server, Games);
         Tools = new(Server, reglages.Folder);
+        Sharing = new(Server, Games, Path.Combine(Program.DataDir, "reglages-envoyes.json"));
 
         Led = new(Path.Combine(Program.DataDir, "ledblinky.json"), message =>
             SurFilPrincipal(() => Notice?.Invoke(message))
@@ -57,6 +67,7 @@ public sealed class SessionLauncher : IDisposable
             {
                 ActualiserToucheCapture();
                 ActualiserLed();
+                AnnoncerInstallations();
                 Changed?.Invoke();
             });
 
@@ -173,6 +184,7 @@ public sealed class SessionLauncher : IDisposable
         }
 
         _chargement = true;
+        var tic = _tic; // il avance pendant les échanges
 
         try
         {
@@ -183,7 +195,7 @@ public sealed class SessionLauncher : IDisposable
             Me = demandes == _changementsTheme ? moi : moi with { Theme = Me?.Theme };
 
             // Le catalogue change rarement : une fois par minute suffit.
-            if (Catalog is null || _tic % 60 == 1)
+            if (Catalog is null || tic % 60 == 1)
             {
                 Info = await Server.InfoAsync();
                 var catalogue = await Server.CatalogAsync();
@@ -193,6 +205,13 @@ public sealed class SessionLauncher : IDisposable
                     Catalog = catalogue;
                 }
             }
+
+            await ChercherNouveautesAsync(tic);
+
+            if (tic % 60 == 1)
+            {
+                await EnvoyerReglagesAsync();
+            }
         }
         catch (Exception)
         {
@@ -201,6 +220,113 @@ public sealed class SessionLauncher : IDisposable
 
         _chargement = false;
         Changed?.Invoke();
+    }
+
+    /// <summary>Envoie les réglages d'émulateurs modifiés sur ce PC, si l'administrateur l'a demandé.</summary>
+    async Task EnvoyerReglagesAsync()
+    {
+        if (!Settings.ShareEmulators || !Roles.AtLeast(Me?.Role, Roles.Admin) || Catalog is not { } catalogue)
+        {
+            return;
+        }
+
+        var envoyes = await Sharing.SynchronizeAsync(catalogue.Emulators, _arret.Token);
+
+        if (envoyes.Count > 0)
+        {
+            Notify("Réglages envoyés au serveur : " + string.Join(", ", envoyes.Select(emulateur => emulateur.Title)));
+        }
+    }
+
+    // ---------- nouveautés ----------
+    async Task ChercherNouveautesAsync(int tic)
+    {
+        if (Me is not { } moi || _arret.IsCancellationRequested)
+        {
+            return;
+        }
+
+        _veille ??= new(Path.Combine(Program.DataDir, "notifications.json"), $"{moi.Id ?? "invité"}@{Settings.Server}");
+
+        if (moi is { Messages: true, Unread: > 0 })
+        {
+            Annoncer(_veille.Messages(await Server.ConversationsAsync()));
+        }
+
+        if (Catalog is { } catalogue && catalogue != _catalogueVu)
+        {
+            _catalogueVu = catalogue;
+            Annoncer(_veille.Games(catalogue.Games));
+        }
+
+        if (Vitrine is { } vitrine && vitrine != _vitrineVue)
+        {
+            _vitrineVue = vitrine;
+            Annoncer(_veille.News(vitrine));
+        }
+
+        if (UpdateAvailable)
+        {
+            Annoncer(_veille.Update(Info!.Version));
+        }
+
+        if (moi.Forums && tic % 30 == 1)
+        {
+            Annoncer(_veille.Forums(await Server.ForumsAsync(), moi.Name));
+        }
+    }
+
+    void AnnoncerInstallations()
+    {
+        foreach (var tache in Games.State().Jobs.Where(tache => tache.Kind == TypesCommande.Install))
+        {
+            if (_tachesVues.GetValueOrDefault(tache.GameId) == tache.State)
+            {
+                continue;
+            }
+
+            _tachesVues[tache.GameId] = tache.State;
+
+            if (tache.State == EtatsTache.Done)
+            {
+                Annoncer([new(TypesNouveaute.Install, tache.Title, "Le jeu est installé.", tache.GameId)]);
+            }
+            else if (tache.State == EtatsTache.Failed)
+            {
+                Annoncer(
+                    [
+                        new(
+                            TypesNouveaute.Install,
+                            tache.Title,
+                            "L'installation a échoué. " + tache.Error,
+                            tache.GameId,
+                            Failed: true
+                        ),
+                    ]
+                );
+            }
+        }
+    }
+
+    void Annoncer(List<Nouveaute> nouveautes)
+    {
+        if (_arret.IsCancellationRequested)
+        {
+            return;
+        }
+
+        foreach (var nouveaute in nouveautes.Where(nouveaute => Announces(nouveaute.Kind)))
+        {
+            Arrived?.Invoke(nouveaute);
+        }
+    }
+
+    public bool Announces(string genre) => Settings.Muted?.Contains(genre) != true;
+
+    public void SetAnnounced(string genre, bool actif)
+    {
+        var refuses = (Settings.Muted ?? []).Where(refuse => refuse != genre);
+        Save(Settings with { Muted = [.. actif ? refuses : refuses.Append(genre)] });
     }
 
     int _changementsTheme;

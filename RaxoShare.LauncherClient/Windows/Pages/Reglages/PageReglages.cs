@@ -2,6 +2,7 @@ using Avalonia.Controls;
 using Avalonia.Layout;
 using Avalonia.Media;
 using RaxoShare.Commun;
+using RaxoShare.Network.Client;
 
 namespace RaxoShare.LauncherClient;
 
@@ -92,7 +93,7 @@ sealed class PageReglages(Bureau bureau) : Page(bureau)
         corps.MinWidth = 620;
         corps.MaxWidth = 860;
         corps.HorizontalAlignment = HorizontalAlignment.Left;
-        var version = typeof(PageReglages).Assembly.GetName().Version!.ToString(3);
+        var version = VersionRaxo.Of(typeof(PageReglages).Assembly);
 
         if (S.UpdateAvailable)
         {
@@ -131,7 +132,31 @@ sealed class PageReglages(Bureau bureau) : Page(bureau)
             )
         );
 
+        corps.Children.Add(
+            Ui.Card(
+                Ui.Column(
+                    16,
+                    [
+                        Ui.Title("Notifications"),
+                        Ui.Text(
+                            "Affichées par Windows quand RaxoShare est fermé, réduit ou derrière une autre fenêtre.",
+                            16,
+                            Ui.Mut
+                        ),
+                        .. TypesNouveaute.All.Select(type =>
+                            Ui.Switch(
+                                type.Name,
+                                S.Announces(type.Kind),
+                                valeur => S.SetAnnounced(type.Kind, valeur)
+                            )
+                        ),
+                    ]
+                )
+            )
+        );
+
         corps.Children.Add(new CarteRepertoires(Shell));
+        corps.Children.Add(new CarteEmulateurs(Shell));
 
         corps.Children.Add(
             Ui.Card(

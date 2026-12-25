@@ -10,6 +10,7 @@ sealed class FenetrePrincipale : Window
     SessionLauncher? _session;
     Bureau? _bureau;
     Logo? _demarrage;
+    Nouveaute? _aOuvrir;
 
     bool _fermeture;
     bool _demarre;
@@ -33,7 +34,7 @@ sealed class FenetrePrincipale : Window
 
         if (_debut is { Token.Length: > 0 })
         {
-            _session = new(_debut); // les commandes à distance marchent dès maintenant
+            _session = Suivre(new(_debut)); // les commandes à distance marchent dès maintenant
         }
 
         // Fermer la fenêtre laisse le launcher actif : il doit pouvoir recevoir les installations à distance.
@@ -119,6 +120,46 @@ sealed class FenetrePrincipale : Window
     {
         _bureau = new(this, _session!);
         Content = _bureau;
+
+        if (_aOuvrir is { } nouveaute)
+        {
+            _aOuvrir = null;
+            _bureau.Open(nouveaute);
+        }
+    }
+
+    // ---------- notifications ----------
+    /// <summary>Vrai si la fenêtre est affichée et au premier plan.</summary>
+    public bool Watched => IsVisible && IsActive && WindowState != WindowState.Minimized;
+
+    SessionLauncher Suivre(SessionLauncher session)
+    {
+        session.Arrived += nouveaute =>
+        {
+            if (Watched && _bureau is not null)
+            {
+                _bureau.Announce(nouveaute);
+            }
+            else
+            {
+                NotificationsWindows.Show(nouveaute);
+            }
+        };
+
+        return session;
+    }
+
+    /// <summary>Ouvre ce qu'annonçait une notification, dès que l'animation de démarrage est finie.</summary>
+    public void Open(Nouveaute nouveaute)
+    {
+        if (_bureau is not null)
+        {
+            _bureau.Open(nouveaute);
+        }
+        else if (_session is not null)
+        {
+            _aOuvrir = nouveaute;
+        }
     }
 
     /// <summary>Change de thème : toute la fenêtre est reconstruite, la session reste ouverte.</summary>
@@ -149,7 +190,7 @@ sealed class FenetrePrincipale : Window
 
     public void StartSession(ReglagesLauncher reglages)
     {
-        _session = new(reglages);
+        _session = Suivre(new(reglages));
         AfficherBureau();
     }
 
@@ -184,6 +225,8 @@ sealed class FenetrePrincipale : Window
     {
         _bureau?.Close();
         _session?.Dispose();
+        _aOuvrir = null;
+        NotificationsWindows.Clear();
         _bureau = null;
         _session = null;
     }

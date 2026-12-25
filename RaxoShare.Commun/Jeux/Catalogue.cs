@@ -36,6 +36,7 @@ public static class ImagesJeu
     public static string Shot(int i) => "shot-" + i;
 }
 
-public record InfosEmulateur(string Id, string Title, long Size);
+/// <summary>Program : chemin du programme, comme dans le manifeste. Null si le serveur est trop ancien.</summary>
+public record InfosEmulateur(string Id, string Title, long Size, string? Program = null);
 
 public record Catalogue(List<InfosJeu> Games, List<InfosEmulateur> Emulators);

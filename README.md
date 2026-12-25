@@ -3,11 +3,12 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/version-0.17.1-ff7d55?style=flat-square" alt="Version 0.17.1">
+  <img src="https://img.shields.io/badge/version-00.017.01-ff7d55?style=flat-square" alt="Version 00.017.01">
   <img src="https://img.shields.io/badge/.NET-10-5a2740?style=flat-square&logo=dotnet&logoColor=white" alt=".NET 10">
   <img src="https://img.shields.io/badge/Launcher-Windows-5a2740?style=flat-square" alt="Launcher Windows">
   <img src="https://img.shields.io/badge/App-Android%2010+-5a2740?style=flat-square&logo=android&logoColor=white" alt="App Android 10 et plus">
   <img src="https://img.shields.io/badge/Serveur-Windows%20%7C%20Docker-5a2740?style=flat-square&logo=docker&logoColor=white" alt="Serveur Windows ou Docker">
+  <a href="LICENSE"><img src="https://img.shields.io/badge/Licence-AGPL--3.0-ff7d55?style=flat-square" alt="Licence AGPL-3.0"></a>
 </p>
 
 RaxoShare transforme votre PC en serveur de jeux privé : votre bibliothèque reste chez vous, et vos proches y accèdent depuis leur PC ou leur téléphone.
@@ -61,6 +62,16 @@ powershell -ExecutionPolicy Bypass -File Construire.ps1 -SansServeur -SansLaunch
 
 # Lancer les tests
 dotnet test RaxoShare.Network/Tests
+
+# Tout vérifier sans rien publier
+.\build.cmd -Essai
+
+# Publier la version suivante sur GitHub
+.\build.cmd
 ```
 
 📖 Architecture, réglages et conventions : [LISEZMOI.md](LISEZMOI.md)
+
+## 📜 Licence
+
+RaxoShare est libre et gratuit, sous licence [AGPL-3.0](LICENSE) : toute version modifiée, distribuée ou proposée en ligne, doit aussi rendre son code public.

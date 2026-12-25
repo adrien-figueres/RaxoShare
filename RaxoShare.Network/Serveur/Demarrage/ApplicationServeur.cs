@@ -8,7 +8,7 @@ namespace RaxoShare.Network.Serveur;
 
 public static class ApplicationServeur
 {
-    public static readonly string Version = typeof(ApplicationServeur).Assembly.GetName().Version!.ToString(3);
+    public static readonly string Version = VersionRaxo.Of(typeof(ApplicationServeur).Assembly);
     const string Cookie = "__Host-raxo";
 
     public static WebApplication Build(string[] args)
@@ -84,6 +84,7 @@ public static class ApplicationServeur
             services.GetRequiredService<ILogger<GestionnaireEmulateurs>>()
         ));
 
+        constructeur.Services.AddSingleton(_ => new DepotReglagesEmulateurs(donnees));
         constructeur.Services.AddSingleton(_ => new ServiceRetroAchievements(donnees));
 
         constructeur.Services.AddSingleton(services => new ServiceVisuels(
@@ -424,6 +425,65 @@ public static class ApplicationServeur
             }
 
             return Refus("Émulateur inconnu.", 404);
+        });
+
+        // Réglages partagés : publiés par un administrateur, posés par les launchers à l'installation d'un jeu.
+        var reglagesEmulateurs = app.Services.GetRequiredService<DepotReglagesEmulateurs>();
+
+        api.MapGet("/emulator-settings", () => reglagesEmulateurs.List());
+
+        api.MapGet("/emulator-settings/{id}", (string id, HttpContext contexte) =>
+        {
+            ExigerInstallation(contexte);
+
+            if (
+                bibliothequeCourante.Get().Emulators.ContainsKey(id)
+                && reglagesEmulateurs.Get(id) is { } reglages
+            )
+            {
+                return Results.Ok(reglages);
+            }
+
+            return Refus("Aucun réglage partagé pour cet émulateur.", 404);
+        });
+
+        api.MapPut("/emulator-settings/{id}", (
+            string id,
+            bool? auto,
+            DemandeReglagesEmulateur demande,
+            HttpContext contexte
+        ) =>
+        {
+            depot.Require(Me(contexte), Roles.Admin);
+
+            if (!bibliothequeCourante.Get().Emulators.TryGetValue(id, out var emulateur))
+            {
+                return Refus("Émulateur inconnu.", 404);
+            }
+
+            // Les mises à jour automatiques rempliraient le journal : seul le premier envoi y figure.
+            var aNoter = auto != true || reglagesEmulateurs.Get(id) is null;
+            reglagesEmulateurs.Set(id, demande);
+
+            if (aNoter)
+            {
+                depot.Note(Me(contexte), $"a partagé ses réglages de {emulateur.Emulator.Title}");
+            }
+
+            return Results.NoContent();
+        });
+
+        api.MapDelete("/emulator-settings/{id}", (string id, HttpContext contexte) =>
+        {
+            depot.Require(Me(contexte), Roles.Admin);
+
+            if (reglagesEmulateurs.Remove(id))
+            {
+                var titre = bibliothequeCourante.Get().Emulators.GetValueOrDefault(id)?.Emulator.Title ?? id;
+                depot.Note(Me(contexte), $"a retiré les réglages partagés de {titre}");
+            }
+
+            return Results.NoContent();
         });
 
         var miniatures = app.Services.GetRequiredService<Miniatures>();

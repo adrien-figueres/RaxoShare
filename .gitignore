@@ -2,7 +2,7 @@ bin/
 obj/
 releases/
 .env
-sauvegardes/
+/sauvegardes/
 stockage/
 /jeux/
 signature/
