@@ -12,8 +12,8 @@ public class TestsRolesPersonnalises(ServeurEssai essai) : IClassFixture<Serveur
 
     SessionCompte Inscrire(string nom, string role)
     {
-        Depot.AddUser(essai.Founder(), new(nom, nom, "mot de passe " + nom, role));
-        return Depot.Authenticate(Depot.Login(new(nom, "mot de passe " + nom, null))!.Token)!;
+        Depot.AddUser(essai.Founder(), new(nom, nom, MotsDePasseEssai.Pour(nom), role));
+        return Depot.Authenticate(Depot.Login(new(nom, MotsDePasseEssai.Pour(nom), null))!.Token)!;
     }
 
     static void Refuse(int code, Action action) => Assert.Equal(code, Assert.Throws<RefusException>(action).Status);
@@ -56,7 +56,7 @@ public class TestsRolesPersonnalises(ServeurEssai essai) : IClassFixture<Serveur
         Refuse(403, () => Depot.SaveRole(admin, null, Vip with { Name = "Pirate" }));
         Refuse(403, () => Depot.DeleteRole(admin, haut));
         Refuse(403, () => Depot.SetRole(admin, cible.UserId!, haut));
-        Refuse(403, () => Depot.AddUser(admin, new("intrusrole", "", "mot de passe intrus", haut)));
+        Refuse(403, () => Depot.AddUser(admin, new("intrusrole", "", MotsDePasseEssai.Pour("intrus"), haut)));
         Refuse(400, () => Depot.SaveRole(fondateur, null, Vip with { Name = "Chef", Level = Roles.Founder }));
         Refuse(400, () => Depot.SaveRole(fondateur, null, Vip with { Name = "bras DROIT" }));
         Refuse(400, () => Depot.SaveRole(fondateur, null, Vip with { Name = "Rouge", Color = "red" }));
@@ -88,7 +88,7 @@ public class TestsRolesPersonnalises(ServeurEssai essai) : IClassFixture<Serveur
 
         ModificationCompte fiche = new("gere2", "Géré", "Bonjour", Palette.Colors[2], true, false);
         Depot.EditAccount(admin, id, fiche);
-        Assert.NotNull(Depot.Login(new("gere2", "mot de passe gere", null)));
+        Assert.NotNull(Depot.Login(new("gere2", MotsDePasseEssai.Pour("gere"), null)));
 
         // Activité cachée : un administrateur ne la voit plus, un fondateur si.
         Assert.True(Depot.Account(admin, id) is { GamesHidden: true, Games.Count: 0 });

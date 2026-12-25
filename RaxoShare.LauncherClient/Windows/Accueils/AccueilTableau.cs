@@ -131,6 +131,7 @@ sealed class AccueilTableau : Grid
                     );
 
                     _liste.ScrollIntoView(_liste.SelectedIndex);
+                    SonsInterface.Play(GesteInterface.Survol);
                     evenement.Handled = true;
                 }
             },

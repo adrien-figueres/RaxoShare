@@ -461,22 +461,25 @@ public sealed partial class ServiceVitrine
     }
 
     // ---------- pages prêtes à afficher ----------
-    public VitrineAffichee View(string role)
+    public VitrineAffichee View(IdentiteDossiers identite)
     {
+        // Une seule page par rôle, sauf pour ceux qui ont des droits à eux dans un dossier partagé.
+        var cle = _partages.CleDeVue(identite);
+
         lock (_verrou)
         {
-            if (_vues.TryGetValue(role, out var preparee) && DateTime.UtcNow - preparee.At < Recent)
+            if (_vues.TryGetValue(cle, out var preparee) && DateTime.UtcNow - preparee.At < Recent)
             {
                 return preparee.View;
             }
 
-            var rendu = new Rendu(this, role, pourEditeur: false);
+            var rendu = new Rendu(this, identite, pourEditeur: false);
             var accueil = rendu.Page(_donnees.LiveHome, estAccueil: true);
             var depot = rendu.Page(_donnees.LiveStore, estAccueil: false);
             byte[] contenu = JsonSerializer.SerializeToUtf8Bytes((List<List<BlocAffiche>>)[accueil, depot]);
             string empreinte = Convert.ToHexString(SHA256.HashData(contenu))[..16];
             var vue = new VitrineAffichee(empreinte, accueil, depot);
-            _vues[role] = (DateTime.UtcNow, vue);
+            _vues[cle] = (DateTime.UtcNow, vue);
 
             return vue;
         }
@@ -486,7 +489,7 @@ public sealed partial class ServiceVitrine
     /// Attend que la page change par rapport à la version connue ; null si rien n'a changé pendant ce temps.
     /// </summary>
     public async Task<VitrineAffichee?> WaitAsync(
-        Func<string> role,
+        Func<IdentiteDossiers> identite,
         string? connus,
         TimeSpan limite,
         CancellationToken annulation
@@ -504,7 +507,7 @@ public sealed partial class ServiceVitrine
             }
 
             // Le rôle est relu à chaque passage : un compte peut changer de droits pendant l'attente.
-            if (View(role()) is var vitrine && vitrine.Version != connus)
+            if (View(identite()) is var vitrine && vitrine.Version != connus)
             {
                 return vitrine;
             }
@@ -522,7 +525,7 @@ public sealed partial class ServiceVitrine
     }
 
     /// <summary>Annonce ouverte par un lien. Une actualité pas encore parue reste inconnue.</summary>
-    public ElementAffiche ArticleOf(string id, string role)
+    public ElementAffiche ArticleOf(string id, IdentiteDossiers identite)
     {
         var annonceSeule = new Bloc(
             "lien",
@@ -533,7 +536,7 @@ public sealed partial class ServiceVitrine
 
         lock (_verrou)
         {
-            var vue = new Rendu(this, role, pourEditeur: false).Page([annonceSeule], estAccueil: false)[0];
+            var vue = new Rendu(this, identite, pourEditeur: false).Page([annonceSeule], estAccueil: false)[0];
 
             return vue.Items.FirstOrDefault() ?? throw new RefusException("Annonce inconnue.", 404);
         }
@@ -545,7 +548,7 @@ public sealed partial class ServiceVitrine
 
         lock (_verrou)
         {
-            return new Rendu(this, role, pourEditeur: true).Page(blocsVerifies, estAccueil);
+            return new Rendu(this, IdentiteDossiers.DuRole(role), pourEditeur: true).Page(blocsVerifies, estAccueil);
         }
     }
 }

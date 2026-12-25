@@ -275,9 +275,9 @@ public class TestsEnvois(ServeurEssai essai) : IClassFixture<ServeurEssai>
     {
         using var http = Backoffice();
         var fondateur = essai.Founder();
-        essai.Store.AddUser(fondateur, new("lea", "Léa", "mot de passe de lea", Roles.Admin));
+        essai.Store.AddUser(fondateur, new("lea", "Léa", MotsDePasseEssai.Pour("lea"), Roles.Admin));
         var lea = essai.Store.Recipients().Single(membre => membre.Name == "Léa").Id;
-        var connexion = essai.Store.Login(new("lea", "mot de passe de lea", "PC de Léa"))!;
+        var connexion = essai.Store.Login(new("lea", MotsDePasseEssai.Pour("lea"), "PC de Léa"))!;
 
         using var chezLea = new ConnexionServeur(essai.Address, essai.Fingerprint, connexion.Token);
         using var ailleurs = essai.Connect("ailleurs", out _);

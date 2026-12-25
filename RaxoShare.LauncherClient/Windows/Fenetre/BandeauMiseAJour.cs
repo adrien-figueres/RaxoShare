@@ -27,7 +27,7 @@ sealed class BandeauMiseAJour : Border
         Background = Ui.Solid;
         BorderBrush = Ui.Acc;
         BorderThickness = new(0, 0, 0, 3);
-        Padding = new(24, 10);
+        Padding = new(24, 10, DecorationFenetre.Largeur, 10); // les boutons de la fenêtre sont à droite
         Child = new DockPanel { Children = { boutons, annonce } };
     }
 

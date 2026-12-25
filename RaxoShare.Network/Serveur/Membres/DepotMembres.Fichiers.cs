@@ -42,6 +42,60 @@ public sealed partial class DepotMembres
     }
 
     /// <summary>
+    /// Ajoute au journal ce qu'un membre a fait grâce à ses droits sur un dossier, même sans être administrateur.
+    /// </summary>
+    public void NoterDossier(SessionCompte session, string texte)
+    {
+        lock (_verrou)
+        {
+            if (Trouver(session.UserId) is { } membre)
+            {
+                Journaliser(membre, texte);
+            }
+        }
+    }
+
+    /// <summary>Personne connectée, telle que la voient les droits des dossiers partagés.</summary>
+    public IdentiteDossiers IdentiteDe(SessionCompte session)
+    {
+        lock (_verrou)
+        {
+            if (Trouver(session.UserId) is not { } membre)
+            {
+                return IdentiteDossiers.DuRole(Roles.Guest);
+            }
+
+            return new IdentiteDossiers(membre.Id, membre.Role, RoleDe(membre).Id);
+        }
+    }
+
+    /// <summary>Vérifie que chaque règle vise un rôle ou un compte qui existe.</summary>
+    public void VerifierBeneficiaires(List<RegleDroits> regles)
+    {
+        lock (_verrou)
+        {
+            foreach (var regle in regles)
+            {
+                var existe = false;
+
+                if (regle.Kind == TypesBeneficiaire.Account)
+                {
+                    existe = Trouver(regle.Id) is not null;
+                }
+                else if (regle.Kind == TypesBeneficiaire.Role)
+                {
+                    existe = regle.Id == Roles.Guest || RoleDe(regle.Id) is not null;
+                }
+
+                if (!existe)
+                {
+                    throw new RefusException("Un compte ou un rôle n'existe plus. Rouvrez les droits de ce dossier.");
+                }
+            }
+        }
+    }
+
+    /// <summary>
     /// Change un emplacement ; path vide pour revenir à celui d'origine. Les images déjà enregistrées suivent.
     /// </summary>
     public void SetPlace(SessionCompte session, string id, string? chemin)

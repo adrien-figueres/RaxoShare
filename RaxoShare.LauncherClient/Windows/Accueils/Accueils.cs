@@ -140,7 +140,17 @@ static class Accueils
     {
         controle.Focusable = true;
         controle.AttachedToVisualTree += (_, _) => Avalonia.Threading.Dispatcher.UIThread.Post(() => controle.Focus());
-        controle.KeyDown += (_, evenement) => evenement.Handled = appuyer(evenement.Key);
+
+        controle.KeyDown += (_, evenement) =>
+        {
+            evenement.Handled = appuyer(evenement.Key);
+
+            // Entrée ouvre une page, qui a son propre son.
+            if (evenement.Handled && evenement.Key != Key.Enter)
+            {
+                SonsInterface.Play(GesteInterface.Survol);
+            }
+        };
     }
 
     public static TransformOperations Move(double x, double y, double echelle = 1) =>

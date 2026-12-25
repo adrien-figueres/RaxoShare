@@ -7,7 +7,7 @@ namespace RaxoShare.Network.Serveur;
 /// Dossiers partagés façon NAS : droits, parcours et fichiers. Aucun chemin reçu ne peut sortir du répertoire, ni par «
 /// .. », ni par un lien.
 /// </summary>
-public sealed class GestionnaireRepertoires
+public sealed partial class GestionnaireRepertoires
 {
     const int MaxElements = 5000;
     const int MaxComptes = 200_000;
@@ -30,6 +30,7 @@ public sealed class GestionnaireRepertoires
     readonly GestionnaireEmulateurs? _outils;
     readonly Bibliotheque? _bibliotheque;
     readonly DossierJeuxPc? _jeux;
+    readonly SuiviEnvois _suivi;
 
     readonly ConcurrentDictionary<
         string,
@@ -49,6 +50,7 @@ public sealed class GestionnaireRepertoires
         _outils = outils;
         _bibliotheque = bibliotheque;
         _jeux = jeux;
+        _suivi = new SuiviEnvois(config.Donnees);
 
         try
         {
@@ -61,12 +63,12 @@ public sealed class GestionnaireRepertoires
     }
 
     // ---------- droits ----------
-    public RepertoirePartage Find(string id, string role)
+    public RepertoirePartage Find(string id, IdentiteDossiers identite)
     {
         // Un dossier interdit répond comme s'il n'existait pas.
         var partage = _config.DossiersPartages.FirstOrDefault(partage => partage.Id == id);
 
-        if (partage is null || !Roles.AtLeast(role, partage.Read))
+        if (partage is null || !CalculDroits.Pour(partage, identite, "").ReadFolders)
         {
             throw new RefusException("Dossier inconnu.", 404);
         }
@@ -74,33 +76,18 @@ public sealed class GestionnaireRepertoires
         return partage;
     }
 
-    static bool PeutEcrire(RepertoirePartage repertoire, string role) =>
-        repertoire.Write != "" && Roles.AtLeast(role, repertoire.Write);
-
-    RepertoirePartage ExigerEcriture(string id, string role)
-    {
-        var repertoire = Find(id, role);
-
-        if (PeutEcrire(repertoire, role))
-        {
-            return repertoire;
-        }
-
-        throw new RefusException("Vous ne pouvez pas modifier ce dossier.", 403);
-    }
-
-    public List<InfosRepertoire> List(string role)
+    public List<InfosRepertoire> List(IdentiteDossiers identite)
     {
         // Un emplacement de la bibliothèque qui n'existe pas n'est pas une panne : il ne sert simplement pas.
         var partages = _config
             .DossiersPartages
-            .Where(partage => Roles.AtLeast(role, partage.Read))
+            .Where(partage => CalculDroits.Pour(partage, identite, "").ReadFolders)
             .Where(partage => !ConfigurationServeur.EstBibliotheque(partage.Id) || Directory.Exists(partage.Path))
             .ToList();
 
         ToutCompter(partages);
 
-        return partages.Select(partage => Informations(partage, role)).ToList();
+        return partages.Select(partage => Informations(partage, identite, "")).ToList();
     }
 
     /// <summary>Lance tous les comptages ensemble, sans attendre plus d'une demi-seconde en tout.</summary>
@@ -133,9 +120,15 @@ public sealed class GestionnaireRepertoires
         );
     }
 
-    InfosRepertoire Informations(RepertoirePartage repertoire, string role)
+    InfosRepertoire Informations(RepertoirePartage repertoire, IdentiteDossiers identite, string dossier)
     {
         var (fichiers, taille, apercu) = CompterFichiers(repertoire);
+        var droits = DroitsReels(repertoire, identite, dossier);
+
+        if (!CalculDroits.Pour(repertoire, identite, "").ReadFiles)
+        {
+            apercu = [];
+        }
 
         return new(
             repertoire.Id,
@@ -143,11 +136,13 @@ public sealed class GestionnaireRepertoires
             repertoire.Description,
             repertoire.Kind,
             repertoire.Look,
-            PeutEcrire(repertoire, role),
+            droits.CreateFiles,
             fichiers,
             taille,
             apercu,
-            repertoire.Player
+            repertoire.Player,
+            ConfigurationServeur.EstBibliotheque(repertoire.Id),
+            droits
         );
     }
 
@@ -186,14 +181,22 @@ public sealed class GestionnaireRepertoires
 
         try
         {
-            foreach (var fichier in ParcourirDossier(partage, new DirectoryInfo(partage.Path)).Take(MaxComptes))
+            foreach (var fichier in ParcourirDossier(partage, new DirectoryInfo(partage.Path), null).Take(MaxComptes))
             {
                 nombre++;
                 taille += fichier.Length;
 
-                if (apercus.Count < maxApercus && TypesElement.Of(fichier.Name) == TypesElement.Image)
+                if (apercus.Count >= maxApercus || TypesElement.Of(fichier.Name) != TypesElement.Image)
                 {
-                    apercus.Add(CheminRelatif(partage, fichier.FullName));
+                    continue;
+                }
+
+                var relatif = CheminRelatif(partage, fichier.FullName);
+
+                // Les aperçus sont les mêmes pour tout le monde : rien n'y vient d'un sous-dossier réservé.
+                if (!CalculDroits.EstSousReglesPropres(partage, relatif))
+                {
+                    apercus.Add(relatif);
                 }
             }
         }
@@ -227,8 +230,34 @@ public sealed class GestionnaireRepertoires
         return _config.IsHidden(chemin) || _bibliotheque?.EstMasque(chemin) == true;
     }
 
-    IEnumerable<FileInfo> ParcourirDossier(RepertoirePartage partage, DirectoryInfo dossier)
+    /// <summary>Tous les fichiers que cette personne peut lire, ou tous ceux du partage si identite est null.</summary>
+    IEnumerable<FileInfo> ParcourirDossier(
+        RepertoirePartage partage,
+        DirectoryInfo dossier,
+        IdentiteDossiers? identite
+    )
     {
+        if (identite is not null)
+        {
+            var droits = CalculDroits.Pour(partage, identite, CheminDossier(partage, dossier.FullName));
+
+            if (!droits.ReadFolders)
+            {
+                yield break;
+            }
+
+            if (!droits.ReadFiles)
+            {
+                // Les fichiers sont fermés ici, mais un sous-dossier peut avoir ses propres droits.
+                foreach (var fichier in ParcourirSousDossiers(partage, dossier, identite))
+                {
+                    yield return fichier;
+                }
+
+                yield break;
+            }
+        }
+
         foreach (var fichier in dossier.EnumerateFiles("*", Tous))
         {
             if (!EstInvisible(partage, fichier))
@@ -237,6 +266,18 @@ public sealed class GestionnaireRepertoires
             }
         }
 
+        foreach (var fichier in ParcourirSousDossiers(partage, dossier, identite))
+        {
+            yield return fichier;
+        }
+    }
+
+    IEnumerable<FileInfo> ParcourirSousDossiers(
+        RepertoirePartage partage,
+        DirectoryInfo dossier,
+        IdentiteDossiers? identite
+    )
+    {
         foreach (var sousDossier in dossier.EnumerateDirectories("*", Tous))
         {
             if (EstInvisible(partage, sousDossier))
@@ -244,7 +285,7 @@ public sealed class GestionnaireRepertoires
                 continue;
             }
 
-            foreach (var fichier in ParcourirDossier(partage, sousDossier))
+            foreach (var fichier in ParcourirDossier(partage, sousDossier, identite))
             {
                 yield return fichier;
             }
@@ -254,10 +295,67 @@ public sealed class GestionnaireRepertoires
     static string CheminRelatif(RepertoirePartage repertoire, string entier) =>
         Path.GetRelativePath(repertoire.Path, entier).Replace('\\', '/');
 
+    /// <summary>Comme CheminRelatif, mais vide pour le partage lui-même.</summary>
+    static string CheminDossier(RepertoirePartage repertoire, string entier)
+    {
+        var relatif = CheminRelatif(repertoire, entier);
+
+        if (relatif == ".")
+        {
+            return "";
+        }
+
+        return relatif;
+    }
+
     /// <summary>
-    /// Chemin complet d'un élément. Chaque partie est contrôlée : ni remontée, ni nom caché, ni lien vers l'extérieur.
+    /// Chemin complet d'un élément que cette personne peut lire. Chaque partie est contrôlée : ni remontée, ni nom caché,
+    /// ni lien vers l'extérieur.
     /// </summary>
-    string Resoudre(RepertoirePartage repertoire, string? relatif)
+    string Resoudre(RepertoirePartage repertoire, IdentiteDossiers identite, string? relatif)
+    {
+        var chemin = SuivreChemin(repertoire, relatif);
+
+        if (string.IsNullOrEmpty(relatif))
+        {
+            return chemin;
+        }
+
+        if (Directory.Exists(chemin))
+        {
+            if (!CalculDroits.Pour(repertoire, identite, relatif).ReadFolders)
+            {
+                throw Inconnu();
+            }
+
+            return chemin;
+        }
+
+        if (!CalculDroits.Pour(repertoire, identite, CalculDroits.Parent(relatif)).ReadFiles)
+        {
+            throw Inconnu();
+        }
+
+        return chemin;
+    }
+
+    /// <summary>
+    /// Vrai si ce nom est le nom court de Windows (« PRIVE~1 »). Les règles et les masques portent sur le vrai nom : un
+    /// nom court permettrait de les contourner.
+    /// </summary>
+    static bool EstNomCourt(string dossier, string partie)
+    {
+        if (!OperatingSystem.IsWindows() || !partie.Contains('~'))
+        {
+            return false;
+        }
+
+        return !Directory
+            .EnumerateFileSystemEntries(dossier)
+            .Any(entree => Path.GetFileName(entree).Equals(partie, StringComparison.OrdinalIgnoreCase));
+    }
+
+    string SuivreChemin(RepertoirePartage repertoire, string? relatif)
     {
         var chemin = repertoire.Path;
 
@@ -280,13 +378,15 @@ public sealed class GestionnaireRepertoires
                 throw Inconnu();
             }
 
+            var contenant = chemin;
             chemin = Path.Combine(chemin, partie);
             FileSystemInfo element = Directory.Exists(chemin) ? new DirectoryInfo(chemin) : new FileInfo(chemin);
 
             var refuse =
                 !element.Exists
                 || (element.Attributes & Tous.AttributesToSkip) != 0
-                || _config.EstReserve(repertoire, chemin);
+                || _config.EstReserve(repertoire, chemin)
+                || EstNomCourt(contenant, partie);
 
             if (refuse)
             {
@@ -355,10 +455,12 @@ public sealed class GestionnaireRepertoires
     }
 
     // ---------- lecture ----------
-    public ContenuRepertoire Open(string id, string role, string? relatif)
+    public ContenuRepertoire Open(string id, IdentiteDossiers identite, string? relatif)
     {
-        var repertoire = Find(id, role);
-        var dossier = new DirectoryInfo(Resoudre(repertoire, relatif));
+        var repertoire = Find(id, identite);
+        var dossier = new DirectoryInfo(Resoudre(repertoire, identite, relatif));
+        var chemin = relatif ?? "";
+        var litLesFichiers = CalculDroits.Pour(repertoire, identite, chemin).ReadFiles;
 
         if (!dossier.Exists)
         {
@@ -377,13 +479,14 @@ public sealed class GestionnaireRepertoires
         {
             var fichiers = dossier
                 .EnumerateFiles("*", Tous)
-                .Where(fichier => !EstInvisible(repertoire, fichier))
+                .Where(fichier => litLesFichiers && !EstInvisible(repertoire, fichier))
                 .Take(MaxElements + 1)
                 .ToList();
 
             var sousDossiers = dossier
                 .EnumerateDirectories("*", Tous)
                 .Where(sousDossier => !EstInvisible(repertoire, sousDossier))
+                .Where(sousDossier => PeutOuvrir(repertoire, identite, sousDossier))
                 .Take(MaxElements)
                 .ToList();
 
@@ -402,7 +505,7 @@ public sealed class GestionnaireRepertoires
 
             var tronque = fichiers.Count + sousDossiers.Count > MaxElements;
 
-            return new ContenuRepertoire(Informations(repertoire, role), relatif ?? "", elements, tronque);
+            return new ContenuRepertoire(Informations(repertoire, identite, chemin), chemin, elements, tronque);
         }
         catch (Exception erreur) when (erreur is IOException or UnauthorizedAccessException)
         {
@@ -519,10 +622,10 @@ public sealed class GestionnaireRepertoires
     }
 
     /// <summary>Description d'un seul élément.</summary>
-    public ElementRepertoire One(string id, string role, string chemin)
+    public ElementRepertoire One(string id, IdentiteDossiers identite, string chemin)
     {
-        var repertoire = Find(id, role);
-        var entier = Resoudre(repertoire, chemin);
+        var repertoire = Find(id, identite);
+        var entier = Resoudre(repertoire, identite, chemin);
 
         if (chemin == "")
         {
@@ -542,15 +645,23 @@ public sealed class GestionnaireRepertoires
         throw Inconnu();
     }
 
-    public string? PictureOf(string id, string role, string chemin)
+    public string? PictureOf(string id, IdentiteDossiers identite, string chemin)
     {
-        var repertoire = Find(id, role);
-        return Image(repertoire, Resoudre(repertoire, chemin), chemin);
+        var repertoire = Find(id, identite);
+        var entier = Resoudre(repertoire, identite, chemin);
+
+        // La jaquette d'un dossier est un de ses fichiers.
+        if (Directory.Exists(entier) && !CalculDroits.Pour(repertoire, identite, chemin).ReadFiles)
+        {
+            return null;
+        }
+
+        return Image(repertoire, entier, chemin);
     }
 
-    public FileInfo File_(string id, string role, string chemin)
+    public FileInfo File_(string id, IdentiteDossiers identite, string chemin)
     {
-        var fichier = new FileInfo(Resoudre(Find(id, role), chemin));
+        var fichier = new FileInfo(Resoudre(Find(id, identite), identite, chemin));
 
         if (!fichier.Exists)
         {
@@ -561,17 +672,21 @@ public sealed class GestionnaireRepertoires
     }
 
     /// <summary>Fichiers d'un sous-dossier, avec leur chemin dans l'archive.</summary>
-    public (string Name, List<(string Entry, string File)> Files) Folder(string id, string role, string chemin)
+    public (string Name, List<(string Entry, string File)> Files) Folder(
+        string id,
+        IdentiteDossiers identite,
+        string chemin
+    )
     {
-        var partage = Find(id, role);
-        var dossier = new DirectoryInfo(Resoudre(partage, chemin));
+        var partage = Find(id, identite);
+        var dossier = new DirectoryInfo(Resoudre(partage, identite, chemin));
 
         if (!dossier.Exists || string.IsNullOrEmpty(chemin))
         {
             throw Inconnu();
         }
 
-        var fichiers = ParcourirDossier(partage, dossier)
+        var fichiers = ParcourirDossier(partage, dossier, identite)
             .Select(fichier =>
                 (
                     Entry: dossier.Name
@@ -588,9 +703,9 @@ public sealed class GestionnaireRepertoires
     /// <summary>
     /// Fichiers à copier pour jouer. Pour l'arcade, le parent et les BIOS présents dans le même dossier sont ajoutés.
     /// </summary>
-    public PlanPartie Plan(string id, string role, string relatif)
+    public PlanPartie Plan(string id, IdentiteDossiers identite, string relatif)
     {
-        var repertoire = Find(id, role);
+        var repertoire = Find(id, identite);
 
         if (repertoire.Player == "" || _outils is null)
         {
@@ -612,14 +727,14 @@ public sealed class GestionnaireRepertoires
             throw Inconnu();
         }
 
-        var chemin = Resoudre(repertoire, relatif);
+        var chemin = Resoudre(repertoire, identite, relatif);
 
         if (repertoire.Player == IdentifiantsEmulateurs.DosBox)
         {
-            return PlanDos(repertoire, emulateur, relatif, chemin);
+            return PlanDos(repertoire, identite, emulateur, relatif, chemin);
         }
 
-        return PlanArcade(repertoire, _outils, emulateur, chemin);
+        return PlanArcade(repertoire, identite, _outils, emulateur, chemin);
     }
 
     static FichierPartie FichierAJouer(RepertoirePartage repertoire, FileInfo fichier)
@@ -634,14 +749,20 @@ public sealed class GestionnaireRepertoires
         return element is DirectoryInfo ? element.Name : Path.GetFileNameWithoutExtension(element.Name);
     }
 
-    PlanPartie PlanDos(RepertoirePartage repertoire, EmulateurInstalle emulateur, string relatif, string chemin)
+    PlanPartie PlanDos(
+        RepertoirePartage repertoire,
+        IdentiteDossiers identite,
+        EmulateurInstalle emulateur,
+        string relatif,
+        string chemin
+    )
     {
         FileSystemInfo jeu = Directory.Exists(chemin) ? new DirectoryInfo(chemin) : new FileInfo(chemin);
         IEnumerable<FileInfo> fichiers = [];
 
         if (jeu is DirectoryInfo dossier)
         {
-            fichiers = ParcourirDossier(repertoire, dossier).Take(MaxElements);
+            fichiers = ParcourirDossier(repertoire, dossier, identite).Take(MaxElements);
         }
         else if (jeu.Extension.ToLowerInvariant() is ".zip" or ".exe" or ".com" or ".bat")
         {
@@ -662,6 +783,7 @@ public sealed class GestionnaireRepertoires
 
     PlanPartie PlanArcade(
         RepertoirePartage repertoire,
+        IdentiteDossiers identite,
         GestionnaireEmulateurs outils,
         EmulateurInstalle emulateur,
         string chemin
@@ -694,7 +816,7 @@ public sealed class GestionnaireRepertoires
         foreach (var nom in jeu.Needs.Prepend(ensemble))
         {
             var trouves = voisins[nom]
-                .SelectMany(trouve => FichiersDeRom(repertoire, trouve))
+                .SelectMany(trouve => FichiersDeRom(repertoire, identite, trouve))
                 .Select(fichier => FichierAJouer(repertoire, fichier))
                 .ToList();
 
@@ -710,210 +832,20 @@ public sealed class GestionnaireRepertoires
     }
 
     /// <summary>Archive d'un ensemble MAME, ou contenu de son dossier de disques.</summary>
-    IEnumerable<FileInfo> FichiersDeRom(RepertoirePartage repertoire, FileSystemInfo element)
+    IEnumerable<FileInfo> FichiersDeRom(
+        RepertoirePartage repertoire,
+        IdentiteDossiers identite,
+        FileSystemInfo element
+    )
     {
         if (element is DirectoryInfo dossier)
         {
-            return ParcourirDossier(repertoire, dossier);
+            return ParcourirDossier(repertoire, dossier, identite);
         }
 
         var estArchive = element.Extension.ToLowerInvariant() is ".zip" or ".7z";
 
         return estArchive ? [(FileInfo)element] : [];
-    }
-
-    // ---------- écriture ----------
-    public async Task<string> UploadAsync(
-        string id,
-        string role,
-        string? dossier,
-        string nom,
-        Stream corps,
-        long? longueur,
-        CancellationToken annulation
-    )
-    {
-        var repertoire = ExigerEcriture(id, role);
-        nom = CleanName(nom);
-        var dossierCourant = Resoudre(repertoire, dossier);
-
-        if (!Directory.Exists(dossierCourant))
-        {
-            throw Inconnu();
-        }
-
-        void VerifierPlace(long besoin)
-        {
-            if (ServiceSauvegardes.Free(dossierCourant) < besoin + Marge)
-            {
-                throw new RefusException("Le disque du serveur est presque plein.", 507);
-            }
-        }
-
-        VerifierPlace(longueur ?? 0);
-        var partie = Path.Combine(dossierCourant, $".raxo-{Guid.NewGuid():n}.part");
-
-        try
-        {
-            await using (
-                var sortie = new FileStream(partie, FileMode.CreateNew, FileAccess.Write, FileShare.None, 1 << 16, true)
-            )
-            {
-                var tampon = new byte[1 << 17];
-                long termine = 0;
-                long controle = 0;
-
-                for (int lus; (lus = await corps.ReadAsync(tampon, annulation)) > 0; )
-                {
-                    await sortie.WriteAsync(tampon.AsMemory(0, lus), annulation);
-
-                    if ((termine += lus) - controle < 256L << 20)
-                    {
-                        continue;
-                    }
-
-                    VerifierPlace(0);
-                    controle = termine;
-                }
-
-                // Une connexion coupée ne doit pas laisser un fichier tronqué.
-                if (longueur is { } attendu && attendu != termine)
-                {
-                    throw new RefusException("Envoi interrompu.");
-                }
-            }
-
-            var destination = Libre(dossierCourant, nom);
-            File.Move(partie, destination);
-            _comptages.TryRemove(repertoire.Id, out _);
-            return CheminRelatif(repertoire, destination);
-        }
-        catch (UnauthorizedAccessException)
-        {
-            throw new RefusException("Le serveur n'a pas le droit d'écrire dans ce dossier.");
-        }
-        finally
-        {
-            try
-            {
-                File.Delete(partie);
-            }
-            catch (Exception erreur) when (erreur is IOException or UnauthorizedAccessException) { }
-        }
-    }
-
-    static T SurDisque<T>(Func<T> action)
-    {
-        try
-        {
-            return action();
-        }
-        catch (Exception erreur) when (erreur is IOException or UnauthorizedAccessException)
-        {
-            throw new RefusException(
-                "Le serveur n'a pas pu modifier ce fichier. Il est peut-être ouvert, ou protégé en écriture.",
-                409
-            );
-        }
-    }
-
-    public string NewFolder(string id, string role, string? dossier, string nom)
-    {
-        var repertoire = ExigerEcriture(id, role);
-        var dossierCourant = Resoudre(repertoire, dossier);
-
-        if (!Directory.Exists(dossierCourant))
-        {
-            throw Inconnu();
-        }
-
-        var destination = Path.Combine(dossierCourant, CleanName(nom));
-
-        if (Path.Exists(destination))
-        {
-            throw new RefusException("Ce nom est déjà pris.", 409);
-        }
-
-        return SurDisque(() =>
-        {
-            Directory.CreateDirectory(destination);
-            return CheminRelatif(repertoire, destination);
-        });
-    }
-
-    public string Rename(string id, string role, string chemin, string nom)
-    {
-        var repertoire = ExigerEcriture(id, role);
-
-        if (string.IsNullOrEmpty(chemin))
-        {
-            throw Inconnu();
-        }
-
-        var depart = Resoudre(repertoire, chemin);
-        var destination = Path.Combine(Path.GetDirectoryName(depart)!, CleanName(nom));
-
-        if (Path.Exists(destination))
-        {
-            throw new RefusException("Ce nom est déjà pris.", 409);
-        }
-
-        SurDisque(() =>
-        {
-            if (Directory.Exists(depart))
-            {
-                Directory.Move(depart, destination);
-            }
-            else
-            {
-                File.Move(depart, destination);
-            }
-
-            return true;
-        });
-
-        _media.Move(Key(repertoire.Id, chemin), Key(repertoire.Id, CheminRelatif(repertoire, destination)));
-        return CheminRelatif(repertoire, destination);
-    }
-
-    /// <summary>Suppression définitive, réservée aux administrateurs. Un dossier doit être vide.</summary>
-    public void Delete(string id, string role, string chemin)
-    {
-        var repertoire = ExigerEcriture(id, role);
-
-        if (!Roles.AtLeast(role, Roles.Admin))
-        {
-            throw new RefusException("Seul un administrateur peut supprimer un fichier.", 403);
-        }
-
-        if (string.IsNullOrEmpty(chemin))
-        {
-            throw Inconnu();
-        }
-
-        var entier = Resoudre(repertoire, chemin);
-
-        if (Directory.Exists(entier) && Directory.EnumerateFileSystemEntries(entier).Any())
-        {
-            throw new RefusException("Ce dossier n'est pas vide.", 409);
-        }
-
-        SurDisque(() =>
-        {
-            if (Directory.Exists(entier))
-            {
-                Directory.Delete(entier);
-            }
-            else
-            {
-                File.Delete(entier);
-            }
-
-            return true;
-        });
-
-        _media.Remove(Key(repertoire.Id, chemin));
-        _comptages.TryRemove(repertoire.Id, out _);
     }
 
     /// <summary>Oublie les comptages, après un masquage ou une suppression.</summary>
@@ -960,7 +892,12 @@ public sealed class GestionnaireRepertoires
             Directory.Exists(repertoire.Path) ? null : "Dossier introuvable, ou illisible par le serveur.",
             fichiers,
             taille,
-            repertoire.Player
+            repertoire.Player,
+            ConfigurationServeur.EstBibliotheque(repertoire.Id),
+            CalculDroits.ReglesDe(repertoire, "") is not null,
+            repertoire.Rights?.Count(regles => regles.Path != "") ?? 0,
+            repertoire.Limits,
+            ProblemeAffiche(repertoire)
         );
     }
 
@@ -981,6 +918,16 @@ public sealed class GestionnaireRepertoires
         var (chemin, lie) = ancien is null ? ChoisirDossier(demande.Path, nom) : (ancien.Path, ancien.Linked);
         var nouvelId = ancien?.Id ?? Guid.NewGuid().ToString("n")[..12];
 
+        // Des droits détaillés l'emportent sur les réglages simples, qui n'en sont plus que le résumé.
+        if (ancien is not null && CalculDroits.ReglesDe(ancien, "") is not null)
+        {
+            demande = demande with
+            {
+                Read = ancien.Read,
+                Write = ancien.Write,
+            };
+        }
+
         var nouveau = new RepertoirePartage(
             nouvelId,
             nom,
@@ -991,7 +938,9 @@ public sealed class GestionnaireRepertoires
             lie,
             demande.Read,
             demande.Write,
-            demande.Player ?? ""
+            demande.Player ?? "",
+            ancien?.Rights,
+            ancien?.Limits
         );
 
         // Des droits inchangés s'enregistrent même si le disque est momentanément en lecture seule.
@@ -1145,7 +1094,7 @@ public sealed class GestionnaireRepertoires
 
         if (repertoire.Kind == TypesRepertoire.Videos)
         {
-            return ParcourirDossier(repertoire, dossier)
+            return ParcourirDossier(repertoire, dossier, null)
                 .Where(fichier => TypesElement.Of(fichier.Name) == TypesElement.Video);
         }
 

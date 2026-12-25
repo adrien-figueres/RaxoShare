@@ -6,6 +6,9 @@ namespace RaxoShare.Network.Client.ImportRomStation;
 /// </summary>
 public sealed record DossiersImport(string LaunchBox, string Emulateurs, string RomStation, string Scripts)
 {
+    /// <summary>Suit les réglages de l'import automatique.</summary>
+    public string RomStation { get; set; } = RomStation;
+
     const string LaunchBoxHabituel = @"E:\Launchbox";
 
     public string FichierEmulateurs => Path.Combine(LaunchBox, "Emulateurs.json");
@@ -42,6 +45,29 @@ public sealed record DossiersImport(string LaunchBox, string Emulateurs, string 
         }
 
         return dossiers;
+    }
+
+    /// <summary>
+    /// Dossier qui contient « downloads », à partir de celui que l'utilisateur a choisi : RomStation, « games » ou
+    /// « downloads ».
+    /// </summary>
+    public static string DossierRomStation(string choisi)
+    {
+        var dossier = Path.TrimEndingDirectorySeparator(choisi);
+
+        if (Path.GetFileName(dossier).Equals("downloads", StringComparison.OrdinalIgnoreCase))
+        {
+            return Path.GetDirectoryName(dossier)!;
+        }
+
+        var jeux = Path.Combine(dossier, "games");
+
+        if (Directory.Exists(jeux))
+        {
+            return jeux;
+        }
+
+        return dossier;
     }
 
     public string Script(string nom)

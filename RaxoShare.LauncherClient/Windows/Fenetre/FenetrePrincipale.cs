@@ -1,5 +1,7 @@
 using System.Diagnostics;
+using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Layout;
 using Avalonia.Media;
 using RaxoShare.Network.Client;
 
@@ -8,6 +10,17 @@ namespace RaxoShare.LauncherClient;
 sealed class FenetrePrincipale : Window
 {
     readonly ReglagesLauncher? _debut = ReglagesLauncher.Load(Program.SettingsFile);
+
+    /// <summary>Écran affiché, sous les boutons de la fenêtre.</summary>
+    readonly ContentControl _ecran = new()
+    {
+        HorizontalContentAlignment = HorizontalAlignment.Stretch,
+        VerticalContentAlignment = VerticalAlignment.Stretch,
+    };
+
+    readonly Panel _racine = new();
+    readonly DecorationFenetre _decoration;
+
     SessionLauncher? _session;
     Bureau? _bureau;
     Logo? _demarrage;
@@ -33,6 +46,18 @@ sealed class FenetrePrincipale : Window
         FontFamily = Ui.Body;
         FontWeight = FontWeight.Medium;
         WindowStartupLocation = WindowStartupLocation.CenterScreen;
+
+        // Windows garde la bordure, l'ombre et le redimensionnement ; la barre de titre est celle de RaxoShare.
+        WindowDecorations = WindowDecorations.BorderOnly;
+        ExtendClientAreaToDecorationsHint = true;
+
+        _decoration = new(this);
+        _racine.Children.Add(_ecran);
+        _racine.Children.Add(_decoration);
+        Content = _racine;
+        _ = new DeplacementFenetre(this, _decoration.BasculerAgrandissement);
+        _ = new SonsNavigation(this);
+        SonsInterface.Enabled = _debut?.InterfaceSounds != false;
 
         if (_debut is { Token.Length: > 0 })
         {
@@ -87,7 +112,7 @@ sealed class FenetrePrincipale : Window
         _demarrage = new Logo();
         var ecran = new Panel { Background = Ui.Bg, Children = { _demarrage } };
         ecran.PointerPressed += (_, _) => _demarrage?.Skip();
-        Content = ecran;
+        _ecran.Content = ecran;
 
         if (FonctionsWindows.Animations)
         {
@@ -114,14 +139,30 @@ sealed class FenetrePrincipale : Window
         }
         else
         {
-            Content = new EcranConnexion(this, _debut, null);
+            _ecran.Content = new EcranConnexion(this, _debut, null);
+        }
+    }
+
+    protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs changement)
+    {
+        base.OnPropertyChanged(changement);
+
+        if (changement.Property == WindowStateProperty)
+        {
+            _decoration?.SuivreEtat();
+            _bureau?.ReserveWindowButtons();
+        }
+        else if (changement.Property == OffScreenMarginProperty && _racine is not null)
+        {
+            // Agrandie, la fenêtre dépasse un peu de l'écran : le contenu reste dans la partie visible.
+            _racine.Margin = OffScreenMargin;
         }
     }
 
     void AfficherBureau()
     {
         _bureau = new(this, _session!);
-        Content = _bureau;
+        _ecran.Content = _bureau;
 
         if (_aOuvrir is { } nouveaute)
         {
@@ -350,6 +391,7 @@ sealed class FenetrePrincipale : Window
 
         ThemeLauncher.Apply(id);
         FontFamily = Ui.Body;
+        _decoration.SuivreTheme();
 
         if (ThemeLauncher.Of(_session.Settings.Theme) != ThemeLauncher.Current)
         {
@@ -365,7 +407,7 @@ sealed class FenetrePrincipale : Window
 
         _bureau?.Close();
         _bureau = new(this, _session, debut, chargement);
-        Content = _bureau;
+        _ecran.Content = _bureau;
     }
 
     public void StartSession(ReglagesLauncher reglages)
@@ -393,7 +435,8 @@ sealed class FenetrePrincipale : Window
 
         ThemeLauncher.Apply(null); // l'écran de connexion garde l'apparence d'origine
         FontFamily = Ui.Body;
-        Content = new EcranConnexion(this, reglages, message);
+        _decoration.SuivreTheme();
+        _ecran.Content = new EcranConnexion(this, reglages, message);
 
         if (message is not null)
         {

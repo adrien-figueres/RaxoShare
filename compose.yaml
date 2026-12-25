@@ -1,7 +1,7 @@
 name: raxoshare
 services:
   serveur:
-    image: raxoshare:1.000.03
+    image: raxoshare:1.000.04
     build: .
     container_name: raxoshare
     restart: unless-stopped
@@ -22,6 +22,7 @@ services:
       TZ: ${RAXO_TZ:-Europe/Paris}
     volumes:
       - raxo-data:/data
+      # LaunchBox est facultatif : sans lui, Docker crée ces quatre dossiers vides, et le serveur s'en passe.
       - ${RAXO_LIBRARY:?}/Launchbox/Data:/library/Launchbox/Data:ro
       - ${RAXO_LIBRARY:?}/Launchbox/Images:/library/Launchbox/Images:${RAXO_ACCES:-rw}
       - ${RAXO_LIBRARY:?}/Launchbox/Videos:/library/Launchbox/Videos:${RAXO_ACCES:-rw}

@@ -4,7 +4,7 @@ namespace RaxoShare.Network.Serveur;
 
 /// <summary>
 /// Émulateurs proposés d'office, chacun depuis son projet officiel, en version Windows 64 bits. Les consoles portent
-/// leur nom LaunchBox : c'est lui qui associe les jeux à l'émulateur.
+/// le nom donné dans ConsolesConnues : c'est lui qui associe les jeux à l'émulateur.
 /// </summary>
 public static class SourcesOrigine
 {

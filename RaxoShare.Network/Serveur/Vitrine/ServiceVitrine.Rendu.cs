@@ -12,6 +12,7 @@ public sealed partial class ServiceVitrine
     {
         readonly ServiceVitrine _vitrine;
         readonly string _role;
+        readonly IdentiteDossiers _identite;
         readonly bool _pourEditeur;
         readonly DateTimeOffset _maintenant = DateTimeOffset.UtcNow;
         readonly List<InfosJeu> _jeux;
@@ -20,17 +21,18 @@ public sealed partial class ServiceVitrine
         readonly Lazy<List<InfosRepertoire>> _repertoires;
         readonly Lazy<List<InfosJeu>> _tendances;
 
-        public Rendu(ServiceVitrine vitrine, string role, bool pourEditeur)
+        public Rendu(ServiceVitrine vitrine, IdentiteDossiers identite, bool pourEditeur)
         {
             _vitrine = vitrine;
-            _role = role;
+            _role = identite.Role;
+            _identite = identite;
             _pourEditeur = pourEditeur;
 
             var catalogue = Catalogue();
             _jeux = catalogue?.Games ?? [];
             _emulateurs = catalogue?.Emulators ?? [];
             _jeuxParId = _jeux.ToDictionary(jeu => jeu.Id);
-            _repertoires = new(() => vitrine._partages.List(role));
+            _repertoires = new(() => vitrine._partages.List(identite));
             _tendances = new(Tendances);
         }
 
@@ -435,7 +437,7 @@ public sealed partial class ServiceVitrine
             {
                 return _vitrine
                     ._partages
-                    .Open(idRepertoire, _role, chemin)
+                    .Open(idRepertoire, _identite, chemin)
                     .Items
                     .Where(aGarder)
                     .OrderByDescending(fichier => fichier.Date)
@@ -454,7 +456,7 @@ public sealed partial class ServiceVitrine
         {
             try
             {
-                return FichierPartage(idRepertoire, _vitrine._partages.One(idRepertoire, _role, chemin));
+                return FichierPartage(idRepertoire, _vitrine._partages.One(idRepertoire, _identite, chemin));
             }
             catch (RefusException)
             {
@@ -484,7 +486,7 @@ public sealed partial class ServiceVitrine
                 Type: fichier.Type,
                 Size: fichier.Size,
                 Date: fichier.Date,
-                Look: Objet(_vitrine._partages.Find(idRepertoire, _role), fichier)
+                Look: Objet(_vitrine._partages.Find(idRepertoire, _identite), fichier)
             );
         }
 

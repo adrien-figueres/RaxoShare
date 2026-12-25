@@ -5,7 +5,8 @@ using RaxoShare.Commun;
 namespace RaxoShare.Network.Serveur;
 
 /// <summary>
-/// Construction du catalogue : émulateurs, jeux des fiches LaunchBox, puis jeux PC des dossiers partagés.
+/// Construction du catalogue : émulateurs, jeux des fiches LaunchBox s'il y en a, jeux de console trouvés dans les
+/// dossiers, puis jeux PC des dossiers partagés.
 /// </summary>
 public sealed partial class Bibliotheque
 {
@@ -22,7 +23,7 @@ public sealed partial class Bibliotheque
         public Dictionary<string, ManifesteEmulateur> Emulateurs { get; } = [];
         public Dictionary<string, ManifesteEmulateur> EmulateursMasques { get; } = [];
         public Dictionary<string, string> ArgumentsEmulateurs { get; } = [];
-        public List<LienEmulateur> Liens { get; set; } = [];
+        public List<LienEmulateur> Liens { get; } = [];
         public Dictionary<string, ManifesteJeu> Jeux { get; } = [];
         public Dictionary<string, string> Jaquettes { get; } = [];
         public Dictionary<(string Game, string Name), string> Visuels { get; } = [];
@@ -32,7 +33,7 @@ public sealed partial class Bibliotheque
         public HashSet<string> DejaDansLaunchBox { get; } = [];
     }
 
-    /// <summary>Émulateur associé à une console dans LaunchBox.</summary>
+    /// <summary>Émulateur associé à une console.</summary>
     sealed record LienEmulateur(
         string Emulateur,
         string Plateforme,
@@ -56,25 +57,17 @@ public sealed partial class Bibliotheque
     Snapshot Build()
     {
         var construction = new Construction { ClesMasquees = config.Current.Hidden.ToHashSet() };
-        var fiches = XDocument.Load(Path.Combine(Donnees, "Emulators.xml")).Root!;
 
-        foreach (var fiche in fiches.Elements("Emulator"))
-        {
-            AjouterEmulateur(fiche, construction);
-        }
-
-        construction.Liens = fiches
-            .Elements("EmulatorPlatform")
-            .Select(LireLien)
-            .ToList();
-
+        LireEmulateursLaunchBox(construction);
         AjouterEmulateursTelecharges(construction);
+        AjouterEmulateursReconnus(construction);
 
-        foreach (var fichierConsole in Directory.EnumerateFiles(Path.Combine(Donnees, "Platforms"), "*.xml"))
+        foreach (var fichierConsole in FichesDesConsoles())
         {
             AjouterConsole(fichierConsole, construction);
         }
 
+        AjouterRomsTrouvees(construction);
         AjouterJeuxPc(construction);
 
         var catalogue = Terminer(construction);
@@ -110,6 +103,25 @@ public sealed partial class Bibliotheque
     }
 
     // ---------- émulateurs ----------
+    void LireEmulateursLaunchBox(Construction construction)
+    {
+        var fichier = Path.Combine(Donnees, "Emulators.xml");
+
+        if (!File.Exists(fichier))
+        {
+            return;
+        }
+
+        var fiches = XDocument.Load(fichier).Root!;
+
+        foreach (var fiche in fiches.Elements("Emulator"))
+        {
+            AjouterEmulateur(fiche, construction);
+        }
+
+        construction.Liens.AddRange(fiches.Elements("EmulatorPlatform").Select(LireLien));
+    }
+
     void AjouterEmulateur(XElement fiche, Construction construction)
     {
         var id = Texte(fiche, "ID")?.ToLowerInvariant();
@@ -249,8 +261,30 @@ public sealed partial class Bibliotheque
 
             var plateforme = Texte(fiche, "Platform") ?? Path.GetFileNameWithoutExtension(fichierConsole);
             index ??= IndexerVisuels(plateforme);
-            AjouterJeu(id, fiche, fichierPrincipal, plateforme, index, construction);
+            AjouterJeu(
+                LireFiche(id, fiche, fichierPrincipal, plateforme),
+                fichierPrincipal,
+                FichiersDuJeu(fichierPrincipal),
+                index,
+                construction
+            );
         }
+    }
+
+    static FicheJeu LireFiche(string id, XElement fiche, FileInfo fichierPrincipal, string plateforme)
+    {
+        return new FicheJeu(
+            id,
+            Texte(fiche, "Title") ?? fichierPrincipal.Name,
+            plateforme,
+            Texte(fiche, "Emulator")?.ToLowerInvariant(),
+            Texte(fiche, "CommandLine"),
+            Texte(fiche, "ReleaseDate"),
+            Texte(fiche, "Developer"),
+            Texte(fiche, "Genre"),
+            Texte(fiche, "Notes"),
+            LireDate(Texte(fiche, "DateAdded"))
+        );
     }
 
     IndexVisuels IndexerVisuels(string plateforme)
@@ -268,18 +302,19 @@ public sealed partial class Bibliotheque
     }
 
     void AjouterJeu(
-        string id,
-        XElement fiche,
+        FicheJeu fiche,
         FileInfo fichierPrincipal,
-        string plateforme,
+        List<FileInfo> fichiersTrouves,
         IndexVisuels index,
         Construction construction
     )
     {
+        var id = fiche.Id;
+        var plateforme = fiche.Plateforme;
+        var titre = fiche.Titre;
         var masque = construction.ClesMasquees.Contains("game:" + id) || config.IsHidden(fichierPrincipal.FullName);
 
-        var lancement = ChoisirLancement(fiche, plateforme, construction);
-        var fichiersTrouves = FichiersDuJeu(fichierPrincipal);
+        var lancement = ChoisirLancement(fiche, construction);
 
         if (Path.GetFileName(lancement?.Exe) is "mame.exe")
         {
@@ -299,7 +334,6 @@ public sealed partial class Bibliotheque
             PublierFichiers(fichiers, construction);
         }
 
-        var titre = Texte(fiche, "Title") ?? fichierPrincipal.Name;
         var cle = MediaKey(titre);
         var visuelsTelecharges = media?.Get(MagasinVisuels.GameKey(id));
 
@@ -330,7 +364,7 @@ public sealed partial class Bibliotheque
 
         AjouterCaptures(id, captures, construction);
 
-        var dateSortie = Texte(fiche, "ReleaseDate");
+        var dateSortie = fiche.DateSortie;
         var annee = dateSortie is { Length: >= 4 } ? dateSortie[..4] : visuelsTelecharges?.Year;
 
         var infos = new InfosJeu(
@@ -338,13 +372,13 @@ public sealed partial class Bibliotheque
             titre,
             plateforme,
             annee,
-            Texte(fiche, "Developer"),
-            Texte(fiche, "Genre"),
-            Texte(fiche, "Notes") ?? visuelsTelecharges?.Notes,
+            fiche.Developpeur,
+            fiche.Genre,
+            fiche.Notes ?? visuelsTelecharges?.Notes,
             fichiers.Sum(fichier => fichier.Length),
             lancement?.EmulatorId,
             jaquette is not null,
-            LireDate(Texte(fiche, "DateAdded")),
+            fiche.DateAjout,
             HasBackdrop: AjouterVisuel(id, ImagesJeu.Background, fond, construction),
             HasLogo: AjouterVisuel(id, ImagesJeu.Logo, logo, construction),
             Shots: captures.Count,
@@ -410,9 +444,10 @@ public sealed partial class Bibliotheque
             .ToList();
     }
 
-    static ParametresLancement? ChoisirLancement(XElement fiche, string plateforme, Construction construction)
+    static ParametresLancement? ChoisirLancement(FicheJeu fiche, Construction construction)
     {
-        var id = Texte(fiche, "Emulator")?.ToLowerInvariant();
+        var id = fiche.Emulateur;
+        var plateforme = fiche.Plateforme;
 
         if (id is null || !construction.Emulateurs.ContainsKey(id))
         {
@@ -434,9 +469,11 @@ public sealed partial class Bibliotheque
             lien.Emulateur == id && lien.Plateforme == plateforme
         );
 
-        var arguments = Texte(fiche, "CommandLine") ?? lienChoisi?.Arguments ?? construction.ArgumentsEmulateurs[id];
+        var arguments = fiche.Arguments ?? lienChoisi?.Arguments ?? construction.ArgumentsEmulateurs[id];
 
-        return new ParametresLancement(id, emulateur.Exe, arguments, lienChoisi?.ExtraireArchive == true);
+        var extraire = fiche.ExtraireArchive || lienChoisi?.ExtraireArchive == true;
+
+        return new ParametresLancement(id, emulateur.Exe, arguments, extraire);
     }
 
     // ---------- jeux PC ----------

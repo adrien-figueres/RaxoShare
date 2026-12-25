@@ -159,8 +159,8 @@ public sealed class TestsBiosEmulateurs : IAsyncLifetime
             Assert.Equal(HttpStatusCode.BadRequest, erreur.Status);
         }
 
-        _essai.Store.AddUser(_essai.Founder(), new("simple", "", "mot de passe membre", Roles.Member));
-        var connexion = _essai.Store.Login(new("simple", "mot de passe membre", "pc-membre"))!;
+        _essai.Store.AddUser(_essai.Founder(), new("simple", "", MotsDePasseEssai.Pour("membre"), Roles.Member));
+        var connexion = _essai.Store.Login(new("simple", MotsDePasseEssai.Pour("membre"), "pc-membre"))!;
         using var membre = new ConnexionServeur(_essai.Address, _essai.Fingerprint, connexion.Token);
 
         erreur = await Assert.ThrowsAsync<ErreurServeurException>(() =>

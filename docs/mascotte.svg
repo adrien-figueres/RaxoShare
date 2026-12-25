@@ -1,0 +1,85 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 -12 512 512" role="img" aria-label="La mascotte de RaxoShare, un petit dinosaure corail qui tient une manette">
+  <defs>
+    <!-- Silhouette, dessinée deux fois : d'abord le contour, puis le remplissage -->
+    <g id="silhouette">
+      <path d="M322 312C372 372 412 380 432 342C440 324 466 326 468 350C472 416 408 462 316 446Z"/>
+      <path d="M186 330C176 370 178 440 226 452H326C376 440 382 360 350 296L300 240H200Z"/>
+      <path d="M100 172C112 92 172 48 246 48C326 48 376 104 376 174C376 250 320 292 236 292H142C88 292 56 262 60 224C62 198 78 180 100 172Z"/>
+      <rect x="180" y="424" width="82" height="52" rx="26"/>
+      <rect x="284" y="424" width="82" height="52" rx="26"/>
+    </g>
+    <g id="crete">
+      <path d="M212 66L258 4L298 70Z"/>
+      <path d="M288 66L360 26L358 110Z"/>
+      <path d="M346 100L426 102L380 174Z"/>
+      <path d="M368 172L436 212L358 246Z"/>
+      <path d="M336 262L410 306L356 346Z"/>
+    </g>
+    <clipPath id="corps">
+      <path d="M186 330C176 370 178 440 226 452H326C376 440 382 360 350 296L300 240H200Z"/>
+    </clipPath>
+  </defs>
+
+  <ellipse cx="282" cy="478" rx="150" ry="14" fill="#2c1322" opacity=".18"/>
+
+  <use href="#crete" fill="#5a2740" stroke="#5a2740" stroke-width="24" stroke-linejoin="round"/>
+  <use href="#silhouette" fill="#5a2740" stroke="#5a2740" stroke-width="24" stroke-linejoin="round"/>
+  <use href="#crete" fill="#ffd166" stroke="#ffd166" stroke-width="4" stroke-linejoin="round"/>
+  <use href="#silhouette" fill="#ff7d55"/>
+
+  <!-- Ventre et ombre sous la tête -->
+  <g clip-path="url(#corps)">
+    <ellipse cx="256" cy="364" rx="64" ry="78" fill="#ffe3d0"/>
+    <path d="M150 230H380V292C330 318 220 320 150 300Z" fill="#e05f3d"/>
+  </g>
+  <path d="M100 172C112 92 172 48 246 48C326 48 376 104 376 174C376 250 320 292 236 292H142C88 292 56 262 60 224C62 198 78 180 100 172Z" fill="#ff7d55"/>
+
+  <!-- Taches -->
+  <g fill="#e05f3d">
+    <circle cx="318" cy="118" r="13"/>
+    <circle cx="342" cy="150" r="8"/>
+    <circle cx="300" cy="88" r="7"/>
+    <circle cx="420" cy="404" r="10"/>
+    <circle cx="392" cy="424" r="6"/>
+  </g>
+
+  <!-- Visage -->
+  <g fill="#5a2740">
+    <ellipse cx="150" cy="160" rx="21" ry="28"/>
+    <ellipse cx="250" cy="160" rx="23" ry="30"/>
+    <ellipse cx="94" cy="211" rx="6" ry="8"/>
+    <ellipse cx="124" cy="207" rx="6" ry="8"/>
+  </g>
+  <g fill="#fff">
+    <circle cx="143" cy="149" r="9"/>
+    <circle cx="242" cy="148" r="10"/>
+    <circle cx="157" cy="172" r="4"/>
+    <circle cx="258" cy="173" r="5"/>
+  </g>
+  <ellipse cx="286" cy="212" rx="24" ry="15" fill="#ff5f5f" opacity=".5"/>
+  <path d="M206 245L215 264L227 240Z" fill="#fff" stroke="#5a2740" stroke-width="5" stroke-linejoin="round"/>
+  <path d="M100 242C140 256 204 254 244 230" fill="none" stroke="#5a2740" stroke-width="9" stroke-linecap="round"/>
+
+  <!-- Manette -->
+  <g transform="translate(162 334) scale(1.12)">
+    <path d="M34 0h82c22 0 34 20 34 52 0 24-10 34-22 34-14 0-20-22-32-22H54c-12 0-18 22-32 22C10 86 0 76 0 52 0 20 12 0 34 0z" fill="#5cc8b0" stroke="#5a2740" stroke-width="10" stroke-linejoin="round"/>
+    <path d="M42 18h10v9h9v10h-9v9H42v-9h-9V27h9z" fill="#5a2740"/>
+    <g fill="#5a2740">
+      <circle cx="103" cy="22" r="5.5"/>
+      <circle cx="103" cy="42" r="5.5"/>
+      <circle cx="93" cy="32" r="5.5"/>
+      <circle cx="113" cy="32" r="5.5"/>
+    </g>
+  </g>
+
+  <!-- Pattes avant -->
+  <g fill="#ff7d55" stroke="#5a2740" stroke-width="11" stroke-linecap="round" stroke-linejoin="round">
+    <rect x="146" y="358" width="46" height="36" rx="18"/>
+    <path d="M352 322C366 352 354 394 326 396C304 397 300 368 318 362C328 358 330 348 328 334"/>
+  </g>
+
+  <!-- Griffes -->
+  <g stroke="#5a2740" stroke-width="6" stroke-linecap="round">
+    <path d="M200 462v10M218 464v10M304 462v10M322 464v10"/>
+  </g>
+</svg>

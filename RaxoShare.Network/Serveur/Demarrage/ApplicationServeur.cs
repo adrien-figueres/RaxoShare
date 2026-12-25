@@ -294,8 +294,7 @@ public static class ApplicationServeur
                 PageConnexion.Write(
                     page,
                     port,
-                    config.Place(Emplacements.LaunchBox),
-                    config.Place(Emplacements.Emulators),
+                    config.ProblemeDeBibliotheque(),
                     CertificatsServeur.Fingerprint(certificat),
                     depot.NeedsSetup ? depot.SetupCode : null,
                     config.Current.Domain.Name

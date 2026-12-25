@@ -38,7 +38,7 @@ sealed class PageRepertoires(Bureau bureau) : Page(bureau)
             _liste = await S.Server.SharesAsync();
 
             var etats = _liste.Select(repertoire =>
-                $"{repertoire.Id}{repertoire.Name}{repertoire.Description}{repertoire.Look}{repertoire.Files}{repertoire.Size}{string.Join(',', repertoire.Preview)}"
+                $"{repertoire.Id}{repertoire.Name}{repertoire.Description}{repertoire.Look}{repertoire.Library}{repertoire.Files}{repertoire.Size}{string.Join(',', repertoire.Preview)}"
             );
 
             _erreur = "";
@@ -107,10 +107,27 @@ sealed class PageRepertoires(Bureau bureau) : Page(bureau)
         }
         else
         {
-            corps.Children.Add(new GrilleCartes(420, _liste.Select(Carte), 26));
+            var ajoutes = _liste.Where(repertoire => !repertoire.Library).ToList();
+            var fixes = _liste.Where(repertoire => repertoire.Library).ToList();
+
+            // Un serveur plus ancien ne distingue pas les deux : une seule liste, sans titre.
+            if (ajoutes.Count == 0 || fixes.Count == 0)
+            {
+                corps.Children.Add(new GrilleCartes(420, _liste.Select(Carte), 26));
+            }
+            else
+            {
+                corps.Children.Add(Partie("Dossiers partagés avec vous", ajoutes));
+                corps.Children.Add(Partie("Dossiers de RaxoShare", fixes));
+            }
         }
 
         return corps;
+    }
+
+    Control Partie(string titre, List<InfosRepertoire> repertoires)
+    {
+        return Ui.Column(18, Ui.Title(titre, 30), new GrilleCartes(420, repertoires.Select(Carte), 26));
     }
 
     Control Carte(InfosRepertoire repertoire)

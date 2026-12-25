@@ -16,6 +16,9 @@ public sealed class ConfigurationServeur
     readonly ReglagesReseau _installes;
     public DonneesConfiguration Current { get; private set; }
 
+    /// <summary>Dossier des données du serveur.</summary>
+    public string Donnees => _donnees;
+
     /// <summary>Port et TLS en service, lus au démarrage.</summary>
     public ReglagesReseau Network { get; }
 
@@ -110,9 +113,74 @@ public sealed class ConfigurationServeur
                 CheminsHote.VersHote(Default(id)),
                 Current.Places.ContainsKey(id),
                 Emplacements.Written.Contains(id),
-                Probleme(id, Place(id))
+                ProblemeEnService(id)
             )),
         ];
+
+    /// <summary>Fiches et visuels de LaunchBox : leur emplacement d'origine peut ne pas exister.</summary>
+    static readonly string[] Facultatifs =
+    [
+        Emplacements.LaunchBox,
+        Emplacements.Images,
+        Emplacements.Videos,
+        Emplacements.Manuals,
+    ];
+
+    string? ProblemeEnService(string id)
+    {
+        if (EstFacultatifEtAbsent(id))
+        {
+            return null;
+        }
+
+        return Probleme(id, Place(id));
+    }
+
+    /// <summary>Vrai si cet emplacement facultatif n'a jamais été choisi et n'existe pas.</summary>
+    public bool EstFacultatifEtAbsent(string id)
+    {
+        if (!Facultatifs.Contains(id) || Current.Places.ContainsKey(id))
+        {
+            return false;
+        }
+
+        // Docker crée des dossiers vides à la place de ceux qui manquent.
+        if (id == Emplacements.LaunchBox)
+        {
+            return !ContientDesFiches(Place(id));
+        }
+
+        return !Directory.Exists(Place(id));
+    }
+
+    static bool ContientDesFiches(string dossier)
+    {
+        return Directory.Exists(Path.Combine(dossier, "Data", "Platforms"));
+    }
+
+    /// <summary>
+    /// Raison pour laquelle aucun jeu ne peut être proposé, ou null. Des fiches choisies à la main puis disparues
+    /// comptent aussi : le disque est sans doute débranché, et le catalogue ne doit pas se vider pour autant.
+    /// </summary>
+    public string? ProblemeDeBibliotheque()
+    {
+        const string conseil = " Un administrateur peut choisir son emplacement dans le backoffice.";
+
+        if (Current.Places.ContainsKey(Emplacements.LaunchBox) && !ContientDesFiches(Place(Emplacements.LaunchBox)))
+        {
+            return "La bibliothèque LaunchBox est introuvable." + conseil;
+        }
+
+        if (
+            Directory.Exists(Place(Emplacements.Emulators))
+            || DossiersDeJeux().Exists(dossier => Directory.Exists(dossier.Chemin))
+        )
+        {
+            return null;
+        }
+
+        return "Le dossier des émulateurs et des jeux est introuvable." + conseil;
+    }
 
     /// <summary>Vérifie un dossier choisi et le renvoie sous sa forme complète.</summary>
     public string Check(string id, string? chemin)
@@ -518,11 +586,71 @@ public sealed class ConfigurationServeur
     }
 
     /// <summary>
-    /// Dossier où chaque sous-dossier peut être un jeu. OuvertATous : ses jeux rejoignent la bibliothèque commune.
+    /// Dossier où chaque sous-dossier peut être un jeu. OuvertATous : ses jeux rejoignent la bibliothèque commune, sauf
+    /// ceux des sous-dossiers réservés, listés dans Reserves et séparés par « // ».
     /// </summary>
-    public sealed record DossierDeJeux(string Prefixe, string Nom, string Chemin, bool OuvertATous);
+    public sealed record DossierDeJeux(
+        string Prefixe,
+        string Nom,
+        string Chemin,
+        bool OuvertATous,
+        string Reserves = ""
+    )
+    {
+        /// <summary>Vrai si ce dossier, ou un de ses parents, est réservé.</summary>
+        public bool EstReserveEnEntier(string relatif)
+        {
+            var reserves = Reserves.Split("//", StringSplitOptions.RemoveEmptyEntries);
+
+            return reserves.Any(reserve => CalculDroits.Contient(reserve, relatif));
+        }
+
+        /// <summary>
+        /// Faux aussi pour un jeu qui contient un dossier réservé : la bibliothèque le distribuerait en entier.
+        /// </summary>
+        public bool EstOuvert(string relatif)
+        {
+            var reserves = Reserves.Split("//", StringSplitOptions.RemoveEmptyEntries);
+
+            return OuvertATous
+                && !reserves.Any(reserve =>
+                    CalculDroits.Contient(reserve, relatif) || CalculDroits.Contient(relatif, reserve)
+                );
+        }
+    }
+
+    static string SousDossiersReserves(RepertoirePartage partage)
+    {
+        var reserves = new List<string>();
+
+        foreach (var regles in partage.Rights ?? [])
+        {
+            if (regles.Path != "" && !CalculDroits.EstOuvertATous(regles.Rules))
+            {
+                reserves.Add(regles.Path);
+            }
+        }
+
+        return string.Join("//", reserves);
+    }
 
     public const string NomDossierJeux = "Jeux";
+
+    /// <summary>Dossier des émulateurs et de leurs roms, avec les droits que lui donne le backoffice.</summary>
+    public DossierDeJeux DossierDesEmulateurs()
+    {
+        const string nom = "Emulateurs";
+
+        var partage = Current.Shares.FirstOrDefault(connu => connu.Id == Emplacements.Emulators);
+        var chemin = Place(Emplacements.Emulators);
+
+        if (partage is null)
+        {
+            return new DossierDeJeux("", nom, chemin, true);
+        }
+
+        return new DossierDeJeux("", nom, chemin, partage.Read == Roles.Guest, SousDossiersReserves(partage));
+    }
 
     /// <summary>Tous les dossiers de jeux. Nom : premier élément des chemins envoyés aux launchers.</summary>
     public List<DossierDeJeux> DossiersDeJeux()
@@ -546,7 +674,8 @@ public sealed class ConfigurationServeur
                     $"share:{partage.Id}/",
                     "Partage-" + partage.Id,
                     partage.Path,
-                    partage.Read == Roles.Guest
+                    partage.Read == Roles.Guest,
+                    SousDossiersReserves(partage)
                 )
             );
         }
@@ -555,14 +684,50 @@ public sealed class ConfigurationServeur
     }
 
     /// <summary>
-    /// Vrai si ce sous-dossier est aussi un partage réservé à moins de monde : il ne s'ouvre que par sa propre entrée.
+    /// Vrai si ce sous-dossier est aussi un partage réservé à moins de monde, ou si un autre partage lui donne ses
+    /// propres droits : il ne s'ouvre que par cette autre entrée.
     /// </summary>
     public bool EstReserve(RepertoirePartage depuis, string dossier)
     {
-        return Current.Shares.Any(autre =>
-            autre.Id != depuis.Id
-            && Roles.Rank(autre.Read) > Roles.Rank(depuis.Read)
-            && ComparateurChemins.Equals(EstBibliotheque(autre.Id) ? Place(autre.Id) : autre.Path, dossier)
+        foreach (var autre in Current.Shares)
+        {
+            var chemin = autre.Path;
+
+            if (autre.Id == depuis.Id)
+            {
+                continue;
+            }
+
+            if (EstBibliotheque(autre.Id))
+            {
+                chemin = Place(autre.Id);
+            }
+
+            if (Roles.Rank(autre.Read) > Roles.Rank(depuis.Read) && ComparateurChemins.Equals(chemin, dossier))
+            {
+                return true;
+            }
+
+            if (ADesReglesPour(autre, chemin, dossier))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    static bool ADesReglesPour(RepertoirePartage partage, string racine, string dossier)
+    {
+        if (partage.Rights is null || racine == "")
+        {
+            return false;
+        }
+
+        return partage.Rights.Exists(regles =>
+            Path.Combine(racine, regles.Path.Replace('/', Path.DirectorySeparatorChar))
+                .TrimEnd(Path.DirectorySeparatorChar)
+                .Equals(dossier, StringComparison.OrdinalIgnoreCase)
         );
     }
 

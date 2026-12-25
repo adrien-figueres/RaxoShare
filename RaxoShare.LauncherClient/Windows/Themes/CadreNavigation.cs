@@ -79,6 +79,18 @@ static class CadreNavigation
             Child = new DockPanel { LastChildFill = false, Children = { droite, Marque(elements) } },
         };
 
+        elements.WindowButtons = visibles =>
+        {
+            double droiteLibre = Page.Side;
+
+            if (visibles)
+            {
+                droiteLibre = DecorationFenetre.Largeur;
+            }
+
+            barre.Padding = new(Page.Side - 8, 0, droiteLibre, 0);
+        };
+
         var dock = Ui.Row(6, [.. Tous(elements, "dock", true)]);
 
         var boite = new Border

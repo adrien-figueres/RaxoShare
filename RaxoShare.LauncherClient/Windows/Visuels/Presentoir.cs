@@ -117,6 +117,7 @@ sealed class Presentoir : Panel // sans gabarit : rien ne rogne le halo, qui dé
 
             Afficher(_position + (evenement.Key == Key.Right ? 1 : -1));
             _cartes[_position].Card.Focus(NavigationMethod.Directional);
+            SonsInterface.Play(GesteInterface.Survol);
             evenement.Handled = true;
         };
 

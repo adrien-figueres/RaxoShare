@@ -40,6 +40,26 @@ public sealed class TestsImportJeux : IDisposable
     }
 
     [Fact]
+    public void Le_bilan_cite_les_emulateurs_de_RomStation()
+    {
+        var resume = MiseAJourLaunchBox.ResumerRomStation([
+            "  émulateur importé : Nestopia (Nintendo Entertainment System)",
+            "  émulateur non importé : Truc (programme inconnu de LaunchBox, ajoutez-le à la main)",
+            "Jeux RomStation à ranger : 1",
+            "   - Tetris - 35121 : console non reconnue",
+        ]);
+
+        Assert.Equal(
+            "\nÉmulateurs importés :\nNestopia (Nintendo Entertainment System)"
+                + "\nRestés dans RomStation :\nTruc (programme inconnu de LaunchBox, ajoutez-le à la main)"
+                + "\nTetris - 35121 : console non reconnue",
+            resume
+        );
+
+        Assert.Equal("", MiseAJourLaunchBox.ResumerRomStation(["Jeux RomStation à ranger : 0"]));
+    }
+
+    [Fact]
     public void Les_telechargements_de_RomStation_sont_listes_puis_nettoyes()
     {
         var telechargements = new TelechargementsRomStation(_bac.Dossiers);

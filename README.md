@@ -3,7 +3,7 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/version-1.000.03-ff7d55?style=flat-square" alt="Version 1.000.03">
+  <img src="https://img.shields.io/badge/version-1.000.04-ff7d55?style=flat-square" alt="Version 1.000.04">
   <img src="https://img.shields.io/badge/.NET-10-5a2740?style=flat-square&logo=dotnet&logoColor=white" alt=".NET 10">
   <img src="https://img.shields.io/badge/Launcher-Windows-5a2740?style=flat-square" alt="Launcher Windows">
   <img src="https://img.shields.io/badge/App-Android%2010+-5a2740?style=flat-square&logo=android&logoColor=white" alt="App Android 10 et plus">
@@ -19,7 +19,7 @@ La bibliothèque regroupe des jeux PC, rétro, DOS et arcade, qui s'installent e
 
 L'accueil et le Store se composent dans un éditeur, et le launcher propose plusieurs thèmes. Côté communauté, il y a des profils, des forums, des messages privés et les succès RetroAchievements.
 
-RaxoShare sert aussi à partager des dossiers, un peu comme un NAS, avec des droits par rôle. Depuis le backoffice, on peut envoyer aux launchers des logiciels déjà configurés, des fichiers et des réglages, même si le PC est éteint à ce moment-là.
+RaxoShare sert aussi à partager des dossiers, un peu comme un NAS, avec des droits par rôle ou par compte, qui peuvent changer d'un sous-dossier à l'autre, et des limites d'envoi. Depuis le backoffice, on peut envoyer aux launchers des logiciels déjà configurés, des fichiers et des réglages, même si le PC est éteint à ce moment-là.
 
 Les échanges passent en TLS 1.3, avec un certificat Let's Encrypt, et les sauvegardes sont chiffrées.
 
@@ -35,6 +35,10 @@ flowchart LR
 
 ## Installation du serveur
 
+Le serveur construit la bibliothèque à partir d'un dossier `Emulateurs`. Il reconnaît les émulateurs courants à leur programme, et les jeux à leur emplacement : à côté de leur émulateur, comme dans `Emulateurs/PCSX2/Roms`, ou dans un dossier au nom de la console, comme `Emulateurs/Roms/PS2`. Un fichier dont la console reste incertaine, par exemple un `.iso` posé directement dans `Emulateurs/Roms`, n'est pas proposé.
+
+LaunchBox n'est pas nécessaire. Si vous l'utilisez déjà, placez son dossier `Launchbox` à côté d'`Emulateurs` : ses titres, ses descriptions et ses images seront repris, sans que ses fichiers soient modifiés.
+
 ### Windows
 
 Lancez `RaxoShare-Serveur-Setup.exe` et suivez les étapes.
@@ -46,7 +50,7 @@ Les nouvelles versions s'installent ensuite toutes seules pendant la nuit, à un
 Créez un fichier `.env` à la racine du projet :
 
 ```ini
-# Disque contenant les dossiers Launchbox et Emulateurs
+# Disque contenant le dossier Emulateurs, et Launchbox si vous l'utilisez
 RAXO_LIBRARY=E:
 # Noms ou adresses du serveur
 RAXO_HOSTS=192.168.1.10

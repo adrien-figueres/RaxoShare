@@ -12,12 +12,12 @@ public class TestsVitrineOrigine(ServeurEssai essai) : IClassFixture<ServeurEssa
 
     ConnexionServeur Inscrire(string utilisateur, string role)
     {
-        essai.Store.AddUser(essai.Founder(), new(utilisateur, utilisateur, "mot de passe " + utilisateur, role));
+        essai.Store.AddUser(essai.Founder(), new(utilisateur, utilisateur, MotsDePasseEssai.Pour(utilisateur), role));
 
         return new(
             essai.Address,
             essai.Fingerprint,
-            essai.Store.Login(new(utilisateur, "mot de passe " + utilisateur, "PC-" + utilisateur))!.Token
+            essai.Store.Login(new(utilisateur, MotsDePasseEssai.Pour(utilisateur), "PC-" + utilisateur))!.Token
         );
     }
 

@@ -105,6 +105,7 @@ sealed class Bureau : UserControl
     readonly Dictionary<string, Button> _dock = [];
     readonly ContentControl _avatarDock = new();
     readonly ElementsCadre _parties;
+    readonly Control _cadre;
     string? _rubrique;
     bool _remplace;
     readonly TextBlock _texteNonLus = Ui.Text("", 12, Ui.AccInk, true);
@@ -245,6 +246,9 @@ sealed class Bureau : UserControl
             cadre = Ajuster(cadre);
         }
 
+        _cadre = cadre;
+        ReserveWindowButtons();
+
         _bandeau = new()
         {
             Child = _texteBandeau,
@@ -265,7 +269,12 @@ sealed class Bureau : UserControl
             _minuterieBandeau.Stop();
         };
 
-        _superposition.PointerPressed += (_, _) => _superposition.IsVisible = false;
+        _superposition.PointerPressed += (_, evenement) =>
+        {
+            SonsInterface.Play(GesteInterface.Retour);
+            _superposition.IsVisible = false;
+            evenement.Handled = true; // ce clic ferme l'image, il ne déplace pas la fenêtre
+        };
 
         _bandeauMiseAJour = new(InstallUpdate, Session.PostponeUpdate);
         DockPanel.SetDock(_bandeauMiseAJour, Avalonia.Controls.Dock.Top);
@@ -285,6 +294,25 @@ sealed class Bureau : UserControl
         if (Session.Loading || chargement is not null)
         {
             AfficherChargement(chargement ?? 0);
+        }
+    }
+
+    /// <summary>Laisse la place des boutons de la fenêtre, qui disparaissent en plein écran.</summary>
+    public void ReserveWindowButtons()
+    {
+        bool visibles = _fenetre.WindowState != WindowState.FullScreen;
+
+        if (_parties.WindowButtons is not null)
+        {
+            _parties.WindowButtons(visibles);
+        }
+        else if (visibles)
+        {
+            _cadre.Margin = new(0, DecorationFenetre.Bande, 0, 0);
+        }
+        else
+        {
+            _cadre.Margin = new(0);
         }
     }
 
@@ -563,6 +591,7 @@ sealed class Bureau : UserControl
     // ---------- navigation ----------
     public void Open(string rubrique)
     {
+        SonsInterface.Play(GesteInterface.Rubrique);
         _retour.Clear();
 
         Afficher(
@@ -649,12 +678,15 @@ sealed class Bureau : UserControl
 
     public void Go(Page page)
     {
+        SonsInterface.Play(GesteInterface.Ouverture);
         _retour.Push(_page);
         Afficher(page);
     }
 
     public void Back()
     {
+        SonsInterface.Play(GesteInterface.Retour);
+
         if (_retour.TryPop(out var page))
         {
             Afficher(page);
@@ -710,6 +742,7 @@ sealed class Bureau : UserControl
         if (_superposition.IsVisible && evenement.Key is (Key.Left or Key.Right))
         {
             _tour?.Invoke(evenement.Key == Key.Right ? 1 : -1);
+            SonsInterface.Play(GesteInterface.Survol);
             return true;
         }
 
@@ -720,6 +753,7 @@ sealed class Bureau : UserControl
 
         if (_superposition.IsVisible)
         {
+            SonsInterface.Play(GesteInterface.Retour);
             _superposition.IsVisible = false;
         }
         else
@@ -885,6 +919,7 @@ sealed class Bureau : UserControl
             await Session.SetThemeAsync(id);
             _remplace = true;
             _fenetre.UseTheme(id, bureau => new PageThemes(bureau));
+            SonsInterface.Play(GesteInterface.Rubrique); // un aperçu des sons du nouveau thème
         });
 
     public void Fullscreen(bool actif) => _fenetre.WindowState = actif ? WindowState.FullScreen : WindowState.Normal;

@@ -24,12 +24,12 @@ public class TestsRepertoires(ServeurEssai essai) : IClassFixture<ServeurEssai>
 
     ConnexionServeur Inscrire(string utilisateur, string role)
     {
-        essai.Store.AddUser(essai.Founder(), new(utilisateur, utilisateur, "mot de passe " + utilisateur, role));
+        essai.Store.AddUser(essai.Founder(), new(utilisateur, utilisateur, MotsDePasseEssai.Pour(utilisateur), role));
 
         return new(
             essai.Address,
             essai.Fingerprint,
-            essai.Store.Login(new(utilisateur, "mot de passe " + utilisateur, "PC-" + utilisateur))!.Token
+            essai.Store.Login(new(utilisateur, MotsDePasseEssai.Pour(utilisateur), "PC-" + utilisateur))!.Token
         );
     }
 
@@ -427,12 +427,12 @@ public class TestsRepertoires(ServeurEssai essai) : IClassFixture<ServeurEssai>
 
         var trouve = Assert.Single(await fournisseurs.SearchAsync(TypesRepertoire.Videos, "Le Film", default));
         await fournisseurs.ApplyAsync(cible.Key, trouve.Token, default);
-        var element = Assert.Single(partages.Open(repertoire.Id, Roles.Member, "").Items);
+        var element = Assert.Single(partages.Open(repertoire.Id, IdentiteDossiers.DuRole(Roles.Member), "").Items);
         Assert.True(element is { HasThumb: true, Title: "Le Film", Year: "1999", Notes: "Résumé" });
-        partages.Rename(repertoire.Id, Roles.Admin, element.Path, "Film.mkv");
+        partages.Rename(repertoire.Id, IdentiteDossiers.DuRole(Roles.Admin), element.Path, "Film.mkv");
 
         Assert.True(
-            Assert.Single(partages.Open(repertoire.Id, Roles.Member, "").Items) is { Name: "Film.mkv", HasThumb: true }
+            Assert.Single(partages.Open(repertoire.Id, IdentiteDossiers.DuRole(Roles.Member), "").Items) is { Name: "Film.mkv", HasThumb: true }
         );
 
         await Assert.ThrowsAsync<RefusException>(() => fournisseurs.ApplyAsync(cible.Key, "inconnu", default));

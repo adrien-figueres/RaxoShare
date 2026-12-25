@@ -141,8 +141,8 @@ public sealed class TestsReglagesEmulateurs(ServeurEssai essai) : IClassFixture<
     [Fact]
     public async Task Only_administrators_share_settings()
     {
-        essai.Store.AddUser(essai.Founder(), new("simple", "", "mot de passe membre", Roles.Member));
-        var connexion = essai.Store.Login(new("simple", "mot de passe membre", "pc-membre"))!;
+        essai.Store.AddUser(essai.Founder(), new("simple", "", MotsDePasseEssai.Pour("membre"), Roles.Member));
+        var connexion = essai.Store.Login(new("simple", MotsDePasseEssai.Pour("membre"), "pc-membre"))!;
         using var membre = new ConnexionServeur(essai.Address, essai.Fingerprint, connexion.Token);
 
         var erreur = await Assert.ThrowsAsync<ErreurServeurException>(() =>

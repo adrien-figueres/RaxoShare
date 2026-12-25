@@ -16,12 +16,12 @@ public class TestsBackoffice(ServeurEssai essai) : IClassFixture<ServeurEssai>
 
     async Task<(ConnexionServeur Server, string Id)> Inscrire(string utilisateur, string role = Roles.Member)
     {
-        essai.Store.AddUser(essai.Founder(), new(utilisateur, utilisateur, "mot de passe " + utilisateur, role));
+        essai.Store.AddUser(essai.Founder(), new(utilisateur, utilisateur, MotsDePasseEssai.Pour(utilisateur), role));
 
         var serveur = new ConnexionServeur(
             essai.Address,
             essai.Fingerprint,
-            essai.Store.Login(new(utilisateur, "mot de passe " + utilisateur, "PC-" + utilisateur))!.Token
+            essai.Store.Login(new(utilisateur, MotsDePasseEssai.Pour(utilisateur), "PC-" + utilisateur))!.Token
         );
 
         return (serveur, (await serveur.MeAsync()).Id!);
@@ -72,13 +72,13 @@ public class TestsBackoffice(ServeurEssai essai) : IClassFixture<ServeurEssai>
         var (nina, _) = await Inscrire("nina", Roles.Admin);
         await Inscrire("prise");
         Assert.Equal("nina", (await nina.StatusAsync()).Login);
-        var session = essai.Store.Authenticate(essai.Store.Login(new("nina", "mot de passe nina", null))!.Token)!;
+        var session = essai.Store.Authenticate(essai.Store.Login(new("nina", MotsDePasseEssai.Pour("nina"), null))!.Token)!;
         Assert.Throws<RefusException>(() => essai.Store.ChangeLogin(session, new("nina2", "faux")));
-        Assert.Throws<RefusException>(() => essai.Store.ChangeLogin(session, new("PRISE", "mot de passe nina")));
-        Assert.Throws<RefusException>(() => essai.Store.ChangeLogin(session, new("  ", "mot de passe nina")));
-        essai.Store.ChangeLogin(session, new("nina2", "mot de passe nina"));
-        Assert.Null(essai.Store.Login(new("nina", "mot de passe nina", null)));
-        Assert.NotNull(essai.Store.Login(new("nina2", "mot de passe nina", null)));
+        Assert.Throws<RefusException>(() => essai.Store.ChangeLogin(session, new("PRISE", MotsDePasseEssai.Pour("nina"))));
+        Assert.Throws<RefusException>(() => essai.Store.ChangeLogin(session, new("  ", MotsDePasseEssai.Pour("nina"))));
+        essai.Store.ChangeLogin(session, new("nina2", MotsDePasseEssai.Pour("nina")));
+        Assert.Null(essai.Store.Login(new("nina", MotsDePasseEssai.Pour("nina"), null)));
+        Assert.NotNull(essai.Store.Login(new("nina2", MotsDePasseEssai.Pour("nina"), null)));
         Assert.Equal("nina2", (await nina.StatusAsync()).Login); // l'appareil reste connecté
     }
 
@@ -122,8 +122,8 @@ public class TestsBackoffice(ServeurEssai essai) : IClassFixture<ServeurEssai>
 
         Assert.Throws<RefusException>(() =>
             essai.Store.AddUser(
-                essai.Store.Authenticate(essai.Store.Login(new("chef", "mot de passe chef", null))!.Token)!,
-                new("intrus", "", "mot de passe intrus", Roles.Founder)
+                essai.Store.Authenticate(essai.Store.Login(new("chef", MotsDePasseEssai.Pour("chef"), null))!.Token)!,
+                new("intrus", "", MotsDePasseEssai.Pour("intrus"), Roles.Founder)
             )
         );
     }
@@ -173,7 +173,7 @@ public class TestsBackoffice(ServeurEssai essai) : IClassFixture<ServeurEssai>
         Directory.CreateDirectory(Path.Combine(dossier, "lib/Emulateurs"));
         var config = new ConfigurationServeur(Path.Combine(dossier, "data"), Path.Combine(dossier, "lib"));
         var depot = new DepotMembres(Path.Combine(dossier, "data"), config);
-        depot.Setup(new(depot.SetupCode, "chef", "un mot de passe long"));
+        depot.Setup(new(depot.SetupCode, "chef", MotsDePasseEssai.Pour("fondateur")));
 
         return (
             depot,
@@ -189,7 +189,7 @@ public class TestsBackoffice(ServeurEssai essai) : IClassFixture<ServeurEssai>
                 ),
                 NullLogger<ServiceSauvegardes>.Instance
             ),
-            depot.Authenticate(depot.Login(new("chef", "un mot de passe long", null))!.Token)!,
+            depot.Authenticate(depot.Login(new("chef", MotsDePasseEssai.Pour("fondateur"), null))!.Token)!,
             dossier
         );
     }
@@ -326,11 +326,11 @@ public class TestsBackoffice(ServeurEssai essai) : IClassFixture<ServeurEssai>
 
         depot.RemoveCapture(fondateur, capture);
         depot.CreateTopic(fondateur, forum, new("Perdu", "texte"));
-        depot.AddUser(fondateur, new("tard", "", "mot de passe tard", Roles.Member));
+        depot.AddUser(fondateur, new("tard", "", MotsDePasseEssai.Pour("tard"), Roles.Member));
         sauvegardes.Restore(nom);
         Assert.Equal(["Gardé"], depot.Topics(fondateur, forum, 1).Topics.Select(sujet => sujet.Title));
         Assert.NotNull(depot.MediaPath(capture));
-        Assert.Null(depot.Login(new("tard", "mot de passe tard", null)));
+        Assert.Null(depot.Login(new("tard", MotsDePasseEssai.Pour("tard"), null)));
         Assert.Contains(sauvegardes.Info().Files, sauvegarde => sauvegarde.Kind == ServiceSauvegardes.Safety);
         Assert.Throws<RefusException>(() => sauvegardes.Find("..\\data\\raxoshare.json"));
 

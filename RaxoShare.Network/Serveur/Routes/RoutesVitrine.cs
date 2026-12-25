@@ -20,7 +20,7 @@ public static class RoutesVitrine
         {
             if (
                 await vitrine.WaitAsync(
-                    () => depot.Me(sessionDe(contexte)).Role,
+                    () => depot.IdentiteDe(sessionDe(contexte)),
                     known,
                     TimeSpan.FromSeconds(string.IsNullOrEmpty(known) ? 0 : 20),
                     contexte.RequestAborted
@@ -35,7 +35,7 @@ public static class RoutesVitrine
         });
 
         api.MapGet("/vitrine/articles/{id}", (string id, HttpContext contexte) =>
-            vitrine.ArticleOf(id, depot.Me(sessionDe(contexte)).Role)
+            vitrine.ArticleOf(id, depot.IdentiteDe(sessionDe(contexte)))
         );
 
         api.MapGet("/vitrine/images/{name}", async (string name, int? w, HttpContext contexte) =>

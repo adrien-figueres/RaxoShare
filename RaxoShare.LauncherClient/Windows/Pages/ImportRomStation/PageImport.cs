@@ -65,13 +65,22 @@ sealed class PageImport : Page
             12,
             Ui.Title("Import RomStation", 50),
             Ui.Text(
-                "Range les jeux dans le bon émulateur, puis les ajoute à LaunchBox et à la bibliothèque RaxoShare.",
+                "Range les jeux dans le bon émulateur, puis les ajoute à LaunchBox et à la bibliothèque RaxoShare. "
+                    + "Les émulateurs installés dans RomStation sont importés automatiquement.",
                 16,
                 Ui.Mut
             )
         );
 
-        return Ui.Column(Between, entete, CarteEtat(), Attente(attente), ZoneDepot(), Emulateurs(emulateurs));
+        return Ui.Column(
+            Between,
+            entete,
+            CarteEtat(),
+            new CarteImportAutomatique(Shell, _atelier),
+            Attente(attente),
+            ZoneDepot(),
+            Emulateurs(emulateurs)
+        );
     }
 
     static void Detacher(Control controle)
@@ -97,7 +106,7 @@ sealed class PageImport : Page
         if (jeux.Count == 0)
         {
             var texte = Ui.Text(
-                "Aucun jeu en attente. Ceux que vous téléchargez dans RomStation apparaissent ici, puis sont rangés tout seuls après quelques minutes.",
+                "Aucun jeu en attente. Ceux que vous téléchargez dans RomStation apparaissent ici.",
                 16,
                 Ui.Mut
             );

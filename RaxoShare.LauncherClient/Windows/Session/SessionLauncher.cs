@@ -18,6 +18,7 @@ public sealed class SessionLauncher : IDisposable
     FonctionsWindows.CaptureKey? _toucheCapture;
     int _tic;
     bool _chargement;
+    bool _reperage;
     bool _premiereLectureFinie;
     bool _vitrineDemandee;
 
@@ -318,6 +319,8 @@ public sealed class SessionLauncher : IDisposable
                 {
                     Catalog = catalogue;
                 }
+
+                RepererJeuxSurPlace(Catalog.Games);
             }
 
             await ChercherNouveautesAsync(tic);
@@ -337,6 +340,31 @@ public sealed class SessionLauncher : IDisposable
         _chargement = false;
         _premiereLectureFinie = true;
         Changed?.Invoke();
+    }
+
+    /// <summary>
+    /// Les jeux importés sont déjà dans le dossier des émulateurs de ce PC : ils comptent comme installés. Sans attendre
+    /// la fin, pour ne pas retarder les pages.
+    /// </summary>
+    async void RepererJeuxSurPlace(IEnumerable<InfosJeu> jeux)
+    {
+        if (_reperage || ImportRomStation is not { } atelier)
+        {
+            return;
+        }
+
+        _reperage = true;
+
+        try
+        {
+            await Games.FindInPlaceAsync(jeux, atelier.Dossiers.Emulateurs, _arret.Token);
+        }
+        catch (Exception)
+        {
+            // Coupure du serveur ou dossier inaccessible : nouvel essai à la prochaine lecture du catalogue.
+        }
+
+        _reperage = false;
     }
 
     /// <summary>Envoie les réglages d'émulateurs modifiés sur ce PC, si l'administrateur l'a demandé.</summary>

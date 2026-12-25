@@ -283,11 +283,11 @@ public class TestsDomaine
 
         // Réglages par l'API : droits, conditions, clés jamais renvoyées.
         var depot = app.Services.GetRequiredService<DepotMembres>();
-        depot.Setup(new(depot.SetupCode, "chef", "un mot de passe long"));
+        depot.Setup(new(depot.SetupCode, "chef", MotsDePasseEssai.Pour("fondateur")));
 
         http.DefaultRequestHeaders.Authorization = new(
             "Bearer",
-            depot.Login(new("chef", "un mot de passe long", "PC"))!.Token
+            depot.Login(new("chef", MotsDePasseEssai.Pour("fondateur"), "PC"))!.Token
         );
 
         var adresse = $"https://localhost:{port}/api/admin/domain";
@@ -381,7 +381,7 @@ public class TestsDomaine
         var config = new ConfigurationServeur(dossier, dossier);
         var secrets = new FichierSecrets(dossier);
         var depot = new DepotMembres(dossier, config);
-        depot.Setup(new(depot.SetupCode, "chef", "un mot de passe long"));
+        depot.Setup(new(depot.SetupCode, "chef", MotsDePasseEssai.Pour("fondateur")));
 
         var vitrine = new ServiceVitrine(
             dossier,
@@ -403,20 +403,20 @@ public class TestsDomaine
             secrets
         );
 
-        secrets.SetBackupPassword("premier mot de passe");
+        secrets.SetBackupPassword(MotsDePasseEssai.Pour("premier"));
         sauvegardes.Run(ServiceSauvegardes.Manual, default);
         var fichier = sauvegardes.Info().Files.Single();
         Assert.True(fichier is { Encrypted: true, NeedsPassword: false } && fichier.Name.EndsWith(".raxo"));
         Assert.DoesNotContain("chef", File.ReadAllText(sauvegardes.Find(fichier.Name)));
-        var fondateur = depot.Authenticate(depot.Login(new("chef", "un mot de passe long", null))!.Token)!;
-        depot.AddUser(fondateur, new("tard", "", "mot de passe tard", Roles.Member));
+        var fondateur = depot.Authenticate(depot.Login(new("chef", MotsDePasseEssai.Pour("fondateur"), null))!.Token)!;
+        depot.AddUser(fondateur, new("tard", "", MotsDePasseEssai.Pour("tard"), Roles.Member));
         vitrine.DeleteArticle(gardes.Id);
-        secrets.SetBackupPassword("second mot de passe");
+        secrets.SetBackupPassword(MotsDePasseEssai.Pour("second"));
         Assert.True(sauvegardes.Info().Files.Single().NeedsPassword);
         Assert.Throws<RefusException>(() => sauvegardes.Restore(fichier.Name));
         Assert.Throws<RefusException>(() => sauvegardes.Restore(fichier.Name, "faux"));
-        sauvegardes.Restore(fichier.Name, "premier mot de passe");
-        Assert.Null(depot.Login(new("tard", "mot de passe tard", null)));
+        sauvegardes.Restore(fichier.Name, MotsDePasseEssai.Pour("premier"));
+        Assert.Null(depot.Login(new("tard", MotsDePasseEssai.Pour("tard"), null)));
 
         Assert.Contains(
             "Gardé",

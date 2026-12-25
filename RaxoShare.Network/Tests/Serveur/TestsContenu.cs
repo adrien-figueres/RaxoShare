@@ -125,13 +125,13 @@ public class TestsContenu(ServeurEssai serveur) : IClassFixture<ServeurEssai>
 
         await fictive.MasquerAsync(cle);
 
-        var visibles = fictive.Repertoires.Open(repertoire.Id, Roles.Founder, "").Items;
+        var visibles = fictive.Repertoires.Open(repertoire.Id, IdentiteDossiers.DuRole(Roles.Founder), "").Items;
         Assert.Equal("a.txt", Assert.Single(visibles).Name);
-        Assert.Throws<RefusException>(() => fictive.Repertoires.File_(repertoire.Id, Roles.Founder, "sous/b.txt"));
-        Assert.Throws<RefusException>(() => fictive.Repertoires.Folder(repertoire.Id, Roles.Founder, "sous"));
+        Assert.Throws<RefusException>(() => fictive.Repertoires.File_(repertoire.Id, IdentiteDossiers.DuRole(Roles.Founder), "sous/b.txt"));
+        Assert.Throws<RefusException>(() => fictive.Repertoires.Folder(repertoire.Id, IdentiteDossiers.DuRole(Roles.Founder), "sous"));
 
         await fictive.ReafficherAsync(cle);
-        Assert.Equal(2, fictive.Repertoires.Open(repertoire.Id, Roles.Member, "").Items.Count);
+        Assert.Equal(2, fictive.Repertoires.Open(repertoire.Id, IdentiteDossiers.DuRole(Roles.Member), "").Items.Count);
     }
 
     // ---------- supprimer ----------
@@ -285,7 +285,7 @@ public class TestsContenu(ServeurEssai serveur) : IClassFixture<ServeurEssai>
     // ---------- droits ----------
     HttpClient Connecter(string utilisateur, string role)
     {
-        var motDePasse = "mot de passe " + utilisateur;
+        var motDePasse = MotsDePasseEssai.Pour(utilisateur);
         serveur.Store.AddUser(serveur.Founder(), new DemandeNouveauCompte(utilisateur, "", motDePasse, role));
 
         var jeton = serveur.Store.Login(new DemandeConnexion(utilisateur, motDePasse, "PC"))!.Token;

@@ -449,12 +449,23 @@ function shareForm(s, place)
         looks,
         playerField,
         where,
-        el(
-            'div',
-            { className: 'trois' },
-            field('Qui peut ouvrir', read),
-            field('Qui peut ajouter des fichiers', write),
-        ),
+        s?.detailed
+            ? el('p', {
+                className: 'muted',
+                textContent: 'Ce dossier a des droits détaillés : ils se règlent avec le bouton « Droits ».',
+            })
+            : el(
+                'div',
+                { className: 'trois' },
+                field('Qui peut ouvrir', read),
+                field('Qui peut ajouter des fichiers', write),
+            ),
+        !s &&
+            el('p', {
+                className: 'muted',
+                textContent:
+                    'Une fois le dossier partagé, le bouton « Droits » permet de régler chaque rôle, chaque compte et chaque sous-dossier.',
+            }),
         error,
         el(
             'div',
@@ -601,7 +612,7 @@ function player(share, it)
 }
 
 /** files : fichiers, ou { file, dir } pour garder les sous-dossiers. */
-function upload(share, path, list, box)
+function upload(share, path, list, box, replace = false)
 {
     const files = list.map((x) => x.file || x);
     const dirs = list.map((x) => x.dir || '');
@@ -643,7 +654,7 @@ function upload(share, path, list, box)
                     share.id,
                     'file',
                     folders.get(dirs[files.indexOf(f)]),
-                    '&name=' + encodeURIComponent(f.name),
+                    '&name=' + encodeURIComponent(f.name) + (replace ? '&replace=true' : ''),
                 ),
             );
 
@@ -701,7 +712,7 @@ function upload(share, path, list, box)
                 bar.value = done;
             }
 
-            toast(plural(files.length, 'fichier ajouté', 'fichiers ajoutés') + '.');
+            toast(plural(files.length, 'fichier envoyé', 'fichiers envoyés') + '.');
         }
         catch (e)
         {

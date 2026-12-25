@@ -67,7 +67,7 @@ public sealed class GestionnaireContenu(
     }
 
     // ---------- parcours ----------
-    RacineContenu DecrireRacine(string id, string dossier, RepertoirePartage? partage)
+    RacineContenu DecrireRacine(string id, string dossier, RepertoirePartage? partage, DroitsDossier? droits = null)
     {
         return new RacineContenu(
             id,
@@ -78,7 +78,8 @@ public sealed class GestionnaireContenu(
             partage?.Kind ?? TypesRepertoire.Files,
             partage?.Look ?? ApparencesRepertoire.Binder,
             partage?.Player ?? "",
-            partage?.Write ?? ""
+            partage?.Write ?? "",
+            droits
         );
     }
 
@@ -213,7 +214,41 @@ public sealed class GestionnaireContenu(
         return new BibliothequeContenu(jeux, emulateurs, racines);
     }
 
-    public DossierContenu Open(string racine, string? relatif)
+    /// <summary>Refuse un élément que les droits détaillés de son partage ferment à cette personne.</summary>
+    public void VerifierAcces(string cle, IdentiteDossiers identite)
+    {
+        if (cle.StartsWith(PrefixeJeu) || cle.StartsWith(PrefixeEmulateur))
+        {
+            return;
+        }
+
+        var (racine, dossier, chemin) = Localiser(cle);
+
+        if (!EstVisible(PartageDe(racine), dossier, chemin, identite))
+        {
+            throw ElementInconnu();
+        }
+    }
+
+    static bool EstVisible(RepertoirePartage? partage, string dossier, string chemin, IdentiteDossiers? identite)
+    {
+        var relatif = "";
+
+        if (partage?.Rights is null || identite is null)
+        {
+            return true;
+        }
+
+        if (!ComparateurChemins.Equals(dossier, chemin))
+        {
+            relatif = CheminRelatif(dossier, chemin);
+        }
+
+        return GestionnaireRepertoires.EstVisibleAuBackoffice(partage, identite, relatif, Directory.Exists(chemin));
+    }
+
+    /// <summary>Contenu d'un dossier. identite : personne connectée, ou null pour tout montrer.</summary>
+    public DossierContenu Open(string racine, string? relatif, IdentiteDossiers? identite = null)
     {
         var (id, dossier, chemin) = Localiser(racine + ":" + relatif);
 
@@ -223,6 +258,18 @@ public sealed class GestionnaireContenu(
         }
 
         var partage = PartageDe(id);
+        DroitsDossier? droits = null;
+
+        if (!EstVisible(partage, dossier, chemin, identite))
+        {
+            throw ElementInconnu();
+        }
+
+        if (partage is not null && identite is not null)
+        {
+            droits = repertoires.DroitsReels(partage, identite, relatif ?? "");
+        }
+
         var dossierMasque = EstMasque(chemin);
         var jeuxDuCatalogue = LireJeuxDuCatalogue();
 
@@ -251,6 +298,7 @@ public sealed class GestionnaireContenu(
 
         var trouves = new DirectoryInfo(chemin)
             .EnumerateFileSystemInfos("*", DossierAffiche)
+            .Where(element => EstVisible(partage, dossier, element.FullName, identite))
             .Take(MaxElementsAffiches + 1)
             .ToList();
 
@@ -262,7 +310,7 @@ public sealed class GestionnaireContenu(
             .ToList();
 
         return new DossierContenu(
-            DecrireRacine(id, dossier, partage),
+            DecrireRacine(id, dossier, partage, droits),
             relatif ?? "",
             elements,
             trouves.Count > MaxElementsAffiches
@@ -275,7 +323,7 @@ public sealed class GestionnaireContenu(
     }
 
     /// <summary>
-    /// Numéros des jeux connus du catalogue, masqués ou non. Vide si les fiches LaunchBox sont illisibles.
+    /// Numéros des jeux connus du catalogue, masqués ou non. Vide si la bibliothèque est illisible.
     /// </summary>
     HashSet<string> LireJeuxDuCatalogue()
     {

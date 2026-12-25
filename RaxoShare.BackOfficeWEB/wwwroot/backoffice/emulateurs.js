@@ -338,7 +338,7 @@ function formulaireSource(source, espace, actualiser)
     );
 
     const adresse = el('input', { type: 'url', value: source?.address || '', maxLength: 500, required: true });
-    const autre = el('input', { maxLength: 60, placeholder: 'Son nom exact dans LaunchBox' });
+    const autre = el('input', { maxLength: 60, placeholder: 'Le nom de la console' });
 
     const options = el('input', {
         value: source?.arguments || '',
@@ -421,7 +421,7 @@ function formulaireSource(source, espace, actualiser)
             el('p', {
                 className: 'muted',
                 textContent:
-                    "Les jeux de ces consoles s'ouvrent avec cet émulateur, si LaunchBox ne leur en donne pas déjà un.",
+                    "Les jeux de ces consoles s'ouvrent avec cet émulateur, si elles n'en ont pas déjà un.",
             }),
             el(
                 'div',

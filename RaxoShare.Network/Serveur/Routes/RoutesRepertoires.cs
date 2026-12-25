@@ -37,7 +37,7 @@ public static class RoutesRepertoires
         var media = services.GetRequiredService<MagasinVisuels>();
         var fournisseurs = services.GetRequiredService<ServiceVisuels>();
 
-        string Role(HttpContext contexte) => depot.Me(sessionDe(contexte)).Role;
+        IdentiteDossiers Identite(HttpContext contexte) => depot.IdentiteDe(sessionDe(contexte));
 
         void Fondateur(HttpContext contexte) => depot.Require(sessionDe(contexte), Roles.Founder);
 
@@ -45,16 +45,16 @@ public static class RoutesRepertoires
 
         // ---------- membres ----------
         var routes = api.MapGroup("/shares");
-        routes.MapGet("", (HttpContext contexte) => partages.List(Role(contexte)));
+        routes.MapGet("", (HttpContext contexte) => partages.List(Identite(contexte)));
 
         routes.MapGet("/{id}/items", (string id, string? path, HttpContext contexte) =>
-            partages.Open(id, Role(contexte), path)
+            partages.Open(id, Identite(contexte), path)
         );
 
         routes.MapGet("/{id}/thumb", async (string id, string path, int? w, HttpContext contexte) =>
         {
             if (
-                partages.PictureOf(id, Role(contexte), path) is not { } fichier
+                partages.PictureOf(id, Identite(contexte), path) is not { } fichier
                 || await miniatures.GetAsync(fichier, w ?? 320, contexte.RequestAborted) is not { } petit
             )
             {
@@ -67,7 +67,7 @@ public static class RoutesRepertoires
 
         routes.MapGet("/{id}/file", (string id, string path, bool? show, HttpContext contexte) =>
         {
-            var fichier = partages.File_(id, Role(contexte), path);
+            var fichier = partages.File_(id, Identite(contexte), path);
             var type = show == true ? ValeurAffichee(fichier.Name) : null;
 
             return Results.File(
@@ -81,7 +81,7 @@ public static class RoutesRepertoires
 
         routes.MapGet("/{id}/zip", (string id, string path, HttpContext contexte) =>
         {
-            var (nom, fichiers) = partages.Folder(id, Role(contexte), path);
+            var (nom, fichiers) = partages.Folder(id, Identite(contexte), path);
             contexte.Features.Get<IHttpBodyControlFeature>()!.AllowSynchronousIO = true; // écriture de l'index du zip
 
             return Results.Stream(
@@ -107,7 +107,7 @@ public static class RoutesRepertoires
             );
         });
 
-        routes.MapPut("/{id}/file", async (string id, string? path, string name, HttpContext contexte) =>
+        routes.MapPut("/{id}/file", async (string id, string? path, string name, bool? replace, HttpContext contexte) =>
         {
             // Les fichiers d'un NAS dépassent la limite habituelle des requêtes ; la place libre est contrôlée à la
             // place.
@@ -119,28 +119,29 @@ public static class RoutesRepertoires
             return new ReponseElement(
                 await partages.UploadAsync(
                     id,
-                    Role(contexte),
+                    Identite(contexte),
                     path,
                     name,
                     contexte.Request.Body,
                     contexte.Request.ContentLength,
+                    replace == true,
                     contexte.RequestAborted
                 )
             );
         });
 
         routes.MapPost("/{id}/folder", (string id, string? path, DemandeNom demande, HttpContext contexte) =>
-            new ReponseElement(partages.NewFolder(id, Role(contexte), path, demande.Name))
+            new ReponseElement(partages.NewFolder(id, Identite(contexte), path, demande.Name))
         );
 
         routes.MapPost("/{id}/rename", (string id, string path, DemandeNom demande, HttpContext contexte) =>
-            new ReponseElement(partages.Rename(id, Role(contexte), path, demande.Name))
+            new ReponseElement(partages.Rename(id, Identite(contexte), path, demande.Name))
         );
 
         routes.MapDelete("/{id}/item", (string id, string path, HttpContext contexte) =>
         {
-            partages.Delete(id, Role(contexte), path);
-            depot.Note(sessionDe(contexte), $"a supprimé « {path} » d'un dossier partagé");
+            partages.Delete(id, Identite(contexte), path);
+            depot.NoterDossier(sessionDe(contexte), $"a supprimé « {path} » d'un dossier partagé");
             return Results.NoContent();
         });
 
@@ -174,6 +175,46 @@ public static class RoutesRepertoires
             Fondateur(contexte);
             var repertoire = partages.Remove(id);
             depot.Note(sessionDe(contexte), $"ne partage plus le dossier {repertoire.Name}");
+            return Results.NoContent();
+        });
+
+        // ---------- droits et limites ----------
+        admin.MapGet("/shares/{id}/rights", (string id, string? path, HttpContext contexte) =>
+        {
+            Fondateur(contexte);
+            return partages.LireDroits(id, path);
+        });
+
+        admin.MapPut(
+            "/shares/{id}/rights",
+            (string id, string? path, ModificationDroits modification, HttpContext contexte) =>
+            {
+                Fondateur(contexte);
+
+                if (modification.Rules is not null)
+                {
+                    GestionnaireRepertoires.VerifierRegles(modification.Rules);
+                    depot.VerifierBeneficiaires(modification.Rules);
+                }
+
+                var repertoire = partages.EnregistrerDroits(id, path, modification.Rules);
+                var dossier = repertoire.Name;
+
+                if (!string.IsNullOrEmpty(path))
+                {
+                    dossier = $"{repertoire.Name}/{path}";
+                }
+
+                depot.Note(sessionDe(contexte), $"a changé les droits du dossier {dossier}");
+                return Results.NoContent();
+            }
+        );
+
+        admin.MapPut("/shares/{id}/limits", (string id, LimitesDossier limites, HttpContext contexte) =>
+        {
+            Fondateur(contexte);
+            var repertoire = partages.EnregistrerLimites(id, limites);
+            depot.Note(sessionDe(contexte), $"a changé les limites du dossier {repertoire.Name}");
             return Results.NoContent();
         });
 

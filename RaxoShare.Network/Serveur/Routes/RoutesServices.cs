@@ -19,7 +19,7 @@ public static class RoutesServices
 
         // ---------- membres ----------
         api.MapGet("/shares/{id}/plan", (string id, string path, HttpContext contexte) =>
-            partages.Plan(id, depot.Me(sessionDe(contexte)).Role, path)
+            partages.Plan(id, depot.IdentiteDe(sessionDe(contexte)), path)
         );
 
         api.MapGet("/tools/{id}/file", (string id) =>

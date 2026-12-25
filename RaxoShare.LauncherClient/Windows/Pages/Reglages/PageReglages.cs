@@ -123,6 +123,12 @@ sealed class PageReglages(Bureau bureau) : Page(bureau)
                     Ui.Switch("Jouer la mélodie au démarrage", S.Settings.Sound, valeur =>
                         S.Save(S.Settings with { Sound = valeur })
                     ),
+                    Ui.Switch("Sons de navigation", S.Settings.InterfaceSounds, valeur =>
+                    {
+                        S.Save(S.Settings with { InterfaceSounds = valeur });
+                        SonsInterface.Enabled = valeur;
+                    }),
+                    Ui.Text("Chaque thème a les siens.", 13, Ui.Mut),
                     Ui.Switch("Plein écran", S.Settings.Fullscreen, valeur =>
                     {
                         S.Save(S.Settings with { Fullscreen = valeur });

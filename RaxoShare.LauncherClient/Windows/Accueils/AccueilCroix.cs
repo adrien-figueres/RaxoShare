@@ -129,6 +129,7 @@ sealed class AccueilCroix : Panel
         PointerWheelChanged += (_, evenement) =>
         {
             ChoisirElement(_position + (evenement.Delta.Y < 0 ? 1 : -1));
+            SonsInterface.Play(GesteInterface.Survol);
             evenement.Handled = true;
         };
 

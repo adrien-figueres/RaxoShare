@@ -1,0 +1,125 @@
+/* Droits d'un dossier partagé : une ligne par rôle ou par compte, et les cases d'une règle personnalisée. */
+.regles {
+    margin-top: 18px;
+    display: grid;
+    gap: 10px;
+}
+
+.regle {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(170px, 240px) auto;
+    align-items: center;
+    gap: 12px 16px;
+    padding: 14px 20px;
+    border-radius: 20px;
+    background: var(--panel);
+}
+
+.regle strong {
+    font-size: 17px;
+    overflow-wrap: anywhere;
+}
+
+.regle small {
+    display: block;
+    color: var(--mut);
+    font-size: 14px;
+}
+
+.regle > button {
+    display: grid;
+    place-items: center;
+    width: 40px;
+    height: 40px;
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    background: transparent;
+    color: var(--ink);
+    cursor: pointer;
+}
+
+.regle > button:hover {
+    background: var(--panel2);
+}
+
+.regle > button svg {
+    width: 20px;
+    height: 20px;
+}
+
+.cases {
+    grid-column: 1 / -1;
+    display: grid;
+    gap: 12px;
+    padding-top: 6px;
+}
+
+.cases fieldset {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+    gap: 8px 16px;
+    margin: 0;
+    padding: 0;
+    border: 0;
+}
+
+.cases legend {
+    padding: 0 0 6px;
+    color: var(--mut);
+    font-size: 14px;
+    font-weight: 700;
+}
+
+.case {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    color: var(--ink);
+    font-size: 15px;
+    cursor: pointer;
+}
+
+.case input {
+    flex: none;
+    width: 20px;
+    height: 20px;
+    min-height: 0;
+    margin: 0;
+    padding: 0;
+    accent-color: var(--acc);
+}
+
+.ajout {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+}
+
+.ajout select {
+    flex: 1 1 260px;
+    width: auto;
+}
+
+.groupe-dossiers > header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+}
+
+.groupe-dossiers > .muted {
+    margin: 8px 0 22px;
+}
+
+@media (max-width: 620px) {
+    .regle {
+        grid-template-columns: minmax(0, 1fr) auto;
+    }
+
+    .regle select {
+        grid-row: 2;
+        grid-column: 1 / -1;
+    }
+}

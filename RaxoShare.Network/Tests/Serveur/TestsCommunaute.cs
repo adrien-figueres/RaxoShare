@@ -17,7 +17,7 @@ public class TestsCommunaute(ServeurEssai essai) : IClassFixture<ServeurEssai>
                 essai.Store.Admin(essai.Founder()).Invite,
                 utilisateur,
                 utilisateur.ToUpper(),
-                "mot de passe " + utilisateur,
+                MotsDePasseEssai.Pour(utilisateur),
                 appareil
             )
         );
@@ -71,7 +71,7 @@ public class TestsCommunaute(ServeurEssai essai) : IClassFixture<ServeurEssai>
         }
 
         await ines.SetThemeAsync("xmb");
-        using var autre = Avec(essai.Store.Login(new("ines", "mot de passe ines", "PC-2"))!);
+        using var autre = Avec(essai.Store.Login(new("ines", MotsDePasseEssai.Pour("ines"), "PC-2"))!);
         Assert.Equal("xmb", (await autre.MeAsync()).Theme);
         Assert.Equal(HttpStatusCode.BadRequest, await VerifierRefus(() => ines.SetThemeAsync("../pirate")));
         Assert.Equal("xmb", (await ines.MeAsync()).Theme);
@@ -85,13 +85,13 @@ public class TestsCommunaute(ServeurEssai essai) : IClassFixture<ServeurEssai>
     [Fact]
     public async Task Members_need_an_invitation_and_only_control_their_own_devices()
     {
-        Assert.Throws<RefusException>(() => essai.Store.Register(new("FAUX", "lea", "Léa", "mot de passe long", null)));
+        Assert.Throws<RefusException>(() => essai.Store.Register(new("FAUX", "lea", "Léa", MotsDePasseEssai.Pour("lea"), null)));
         using var lea = Avec(Inscrire("lea", "PC-LEA"));
         Assert.Throws<RefusException>(() => Inscrire("LEA"));
         Assert.Equal("LEA", (await lea.MeAsync()).Name);
         Assert.Equal(HttpStatusCode.Forbidden, await VerifierRefus(() => lea.AdminAsync()));
         using var proprietaire = essai.Connect("PC-ADRIEN", out var appareil);
-        var session = essai.Store.Authenticate(essai.Store.Login(new("lea", "mot de passe lea", null))!.Token)!;
+        var session = essai.Store.Authenticate(essai.Store.Login(new("lea", MotsDePasseEssai.Pour("lea"), null))!.Token)!;
         Assert.Equal(["PC-LEA"], essai.Store.Devices(session).Select(appareilCourant => appareilCourant.Name));
 
         Assert.Equal(
@@ -235,13 +235,12 @@ public class TestsCommunaute(ServeurEssai essai) : IClassFixture<ServeurEssai>
         var dossier = Path.Combine(essai.Dir, "ancien");
         Directory.CreateDirectory(dossier);
         var fichier = Path.Combine(dossier, "raxoshare.json");
-        // Compte et machine écrits par la version 0.1 (empreintes calculées avec le mot de passe « mot de passe test
-        // »).
+        // Compte et machine tels que la version 0.1 les écrivait.
         var sel = new byte[16];
 
         var empreinte = Convert.ToBase64String(
             System.Security.Cryptography.Rfc2898DeriveBytes.Pbkdf2(
-                "mot de passe test",
+                MotsDePasseEssai.Pour("test"),
                 sel,
                 210_000,
                 System.Security.Cryptography.HashAlgorithmName.SHA512,
@@ -258,7 +257,7 @@ public class TestsCommunaute(ServeurEssai essai) : IClassFixture<ServeurEssai>
 
         var depot = new DepotMembres(dossier);
         Assert.False(depot.NeedsSetup);
-        Assert.NotNull(depot.Login(new("Adrien", "mot de passe test", null)));
+        Assert.NotNull(depot.Login(new("Adrien", MotsDePasseEssai.Pour("test"), null)));
         var session = depot.Authenticate("jeton")!;
         Assert.Equal(Roles.Founder, depot.Me(session).Role);
         Assert.Equal("PC", Assert.Single(depot.Devices(session)).Name);

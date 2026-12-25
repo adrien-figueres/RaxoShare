@@ -17,6 +17,8 @@ public sealed class AtelierImport
     readonly MiseAJourLaunchBox _miseAJour;
     readonly TelechargementsRomStation _telechargements;
 
+    readonly SurveillanceRomStation _surveillance;
+
     public DossiersImport Dossiers { get; }
     public bool Occupe { get; private set; }
 
@@ -42,6 +44,8 @@ public sealed class AtelierImport
         _rangeur = new RangeurJeux(dossiers);
         _miseAJour = new MiseAJourLaunchBox(dossiers);
         _telechargements = new TelechargementsRomStation(dossiers);
+        _surveillance = new SurveillanceRomStation(dossiers);
+        Dossiers.RomStation = _surveillance.Lire().RomStation ?? Dossiers.RomStation;
     }
 
     /// <summary>Null si ce PC n'a pas les scripts d'import : la section n'est alors pas affichée.</summary>
@@ -80,9 +84,37 @@ public sealed class AtelierImport
         var liste = File.GetLastWriteTimeUtc(Dossiers.FichierEmulateurs).Ticks;
         var import = File.GetLastWriteTimeUtc(fiches).Ticks;
 
-        return $"{Version}|{liste}|{import}|{_telechargements.Empreinte()}";
+        return $"{Version}|{liste}|{import}|{_telechargements.Empreinte()}|{_surveillance.Empreinte()}";
     }
 
+    // ---------- import automatique ----------
+    public ReglagesSurveillance ReglagesAutomatiques()
+    {
+        return _surveillance.Lire();
+    }
+
+    public DernierImport? DernierImport()
+    {
+        return _surveillance.DernierImport();
+    }
+
+    public bool SurveillanceEnMarche()
+    {
+        return _surveillance.EstEnMarche();
+    }
+
+    public async Task ReglerAutomatiqueAsync(ReglagesSurveillance reglages)
+    {
+        _surveillance.Enregistrer(reglages);
+        Dossiers.RomStation = reglages.RomStation ?? Dossiers.RomStation;
+
+        if (reglages.Actif)
+        {
+            await _surveillance.DemarrerAsync();
+        }
+    }
+
+    // ---------- émulateurs ----------
     public Task<CatalogueLaunchBox> CatalogueAsync()
     {
         return _lecteurCatalogue.LireAsync();

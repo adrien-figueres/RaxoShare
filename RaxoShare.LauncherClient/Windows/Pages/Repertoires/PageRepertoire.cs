@@ -70,7 +70,7 @@ sealed class PageRepertoire(Bureau bureau, string id, string chemin = "", bool s
             if (
                 _dossier is null
                 || !_dossier.Items.SequenceEqual(contenu.Items)
-                || _dossier.Share.CanWrite != contenu.Share.CanWrite
+                || Droits(_dossier.Share) != Droits(contenu.Share)
             )
             {
                 _dossier = contenu;
@@ -85,6 +85,24 @@ sealed class PageRepertoire(Bureau bureau, string id, string chemin = "", bool s
         }
 
         Update();
+    }
+
+    /// <summary>
+    /// Droits dans ce dossier. Un serveur plus ancien dit seulement si l'on peut y ajouter des fichiers.
+    /// </summary>
+    static DroitsDossier Droits(InfosRepertoire repertoire)
+    {
+        if (repertoire.Rights is not null)
+        {
+            return repertoire.Rights;
+        }
+
+        if (repertoire.CanWrite)
+        {
+            return DroitsDossier.Ecriture;
+        }
+
+        return DroitsDossier.Lecture;
     }
 
     void Recharger()
@@ -121,9 +139,15 @@ sealed class PageRepertoire(Bureau bureau, string id, string chemin = "", bool s
 
         var repertoire = contenu.Share;
 
-        if (repertoire.CanWrite && _copie is null)
+        var droits = Droits(repertoire);
+
+        if (droits.CreateFiles && _copie is null)
         {
             retour.Children.Add(Ui.Button("Ajouter des fichiers", ChoisirFichiers, true));
+        }
+
+        if (droits.CreateFolders && _copie is null)
+        {
             retour.Children.Add(NouveauDossier());
         }
 
@@ -216,7 +240,7 @@ sealed class PageRepertoire(Bureau bureau, string id, string chemin = "", bool s
         {
             string message;
 
-            if (repertoire.CanWrite)
+            if (droits.CreateFiles)
             {
                 message =
                     "Ce dossier est vide. Glissez-y des fichiers, ou utilisez le bouton « Ajouter des fichiers ».";
@@ -234,9 +258,10 @@ sealed class PageRepertoire(Bureau bureau, string id, string chemin = "", bool s
             corps.Children.Add(Ui.Text("Seuls les 5 000 premiers éléments sont affichés.", 15, Ui.Mut));
         }
 
-        if (repertoire.CanWrite)
+        DragDrop.SetAllowDrop(this, droits.CreateFiles);
+
+        if (droits.CreateFiles)
         {
-            DragDrop.SetAllowDrop(this, true);
 
             AddHandler(DragDrop.DragOverEvent, (_, evenement) =>
             {
@@ -263,17 +288,22 @@ sealed class PageRepertoire(Bureau bureau, string id, string chemin = "", bool s
 
     bool _depotEnCours;
 
-    Control NouveauDossier()
+    static TextBox ChampNom(string texte, string invitation)
     {
-        var nom = new TextBox
+        return new TextBox
         {
-            PlaceholderText = "Nom du dossier",
+            Text = texte,
+            PlaceholderText = invitation,
             Width = 260,
             MinHeight = 48,
             MaxLength = 150,
             VerticalContentAlignment = VerticalAlignment.Center,
         };
+    }
 
+    Control NouveauDossier()
+    {
+        var nom = ChampNom("", "Nom du dossier");
         var bouton = Ui.Button("Nouveau dossier", () => { });
         var volet = new Flyout();
 
@@ -311,18 +341,93 @@ sealed class PageRepertoire(Bureau bureau, string id, string chemin = "", bool s
             return entree;
         }
 
-        bouton.ContextMenu = new ContextMenu
+        var estDossier = element.Type == TypesElement.Folder;
+        var droits = Droits(_dossier!.Share);
+        var peutRenommer = droits.EditFiles;
+        var peutSupprimer = droits.DeleteFiles;
+        var telecharger = "Télécharger";
+
+        if (estDossier)
         {
-            ItemsSource = new[]
-            {
-                EntreeDeMenu("Ouvrir", () => Ouvrir(element)),
-                EntreeDeMenu(element.Type == TypesElement.Folder ? "Télécharger en .zip" : "Télécharger", () =>
-                    Copier(element, false)
-                ),
-            },
+            peutRenommer = droits.EditFolders;
+            peutSupprimer = droits.DeleteFolders;
+            telecharger = "Télécharger en .zip";
+        }
+
+        var entrees = new List<MenuItem>
+        {
+            EntreeDeMenu("Ouvrir", () => Ouvrir(element)),
+            EntreeDeMenu(telecharger, () => Copier(element, false)),
         };
 
+        if (peutRenommer)
+        {
+            entrees.Add(EntreeDeMenu("Renommer…", () => Renommer(bouton, element)));
+        }
+
+        if (peutSupprimer)
+        {
+            entrees.Add(EntreeDeMenu("Supprimer…", () => Supprimer(bouton, element)));
+        }
+
+        bouton.ContextMenu = new ContextMenu { ItemsSource = entrees };
+
         return bouton;
+    }
+
+    void Renommer(Button bouton, ElementRepertoire element)
+    {
+        var nom = ChampNom(element.Name, "Nouveau nom");
+        var volet = new Flyout();
+
+        void Valider()
+        {
+            volet.Hide();
+
+            Shell.Run(async () =>
+            {
+                await S.Server.RenameShareItemAsync(id, element.Path, nom.Text ?? "");
+                Recharger();
+            });
+        }
+
+        nom.KeyDown += (_, evenement) =>
+        {
+            if (evenement.Key == Avalonia.Input.Key.Enter)
+            {
+                Valider();
+            }
+        };
+
+        volet.Content = Ui.Row(10, nom, Ui.Button("Renommer", Valider, true));
+        volet.Opened += (_, _) => nom.Focus();
+        volet.ShowAt(bouton);
+    }
+
+    /// <summary>La suppression est définitive : elle demande toujours une confirmation.</summary>
+    void Supprimer(Button bouton, ElementRepertoire element)
+    {
+        var volet = new Flyout();
+
+        void Valider()
+        {
+            volet.Hide();
+
+            Shell.Run(async () =>
+            {
+                await S.Server.DeleteShareItemAsync(id, element.Path);
+                Shell.Notify($"{element.Name} a été supprimé.");
+                Recharger();
+            });
+        }
+
+        volet.Content = Ui.Column(
+            14,
+            Ui.Text($"Supprimer « {element.Name} » du serveur ? Ce sera définitif.", 16),
+            Ui.Row(10, Ui.Button("Supprimer", Valider, true), Ui.Button("Annuler", volet.Hide))
+        );
+
+        volet.ShowAt(bouton);
     }
 
     void Ouvrir(ElementRepertoire element)

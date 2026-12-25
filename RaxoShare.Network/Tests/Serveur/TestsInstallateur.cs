@@ -90,8 +90,7 @@ public class TestsInstallateur(ServeurEssai essai) : IClassFixture<ServeurEssai>
         PageConnexion.Write(
             page,
             9000,
-            Path.Combine(essai.Dir, "lib", "Launchbox"),
-            Path.Combine(essai.Dir, "lib", "Emulateurs"),
+            null,
             "AA:BB",
             "CODE<1>"
         );
@@ -101,7 +100,7 @@ public class TestsInstallateur(ServeurEssai essai) : IClassFixture<ServeurEssai>
         Assert.Contains("https://localhost:9000/admin.html", texte);
         Assert.Contains("AA:BB", texte);
         Assert.DoesNotContain("Bibliothèque à vérifier", texte);
-        PageConnexion.Write(page, 9000, Path.Combine(essai.Dir, "absent"), "", "AA:BB", null);
+        PageConnexion.Write(page, 9000, "Dossier introuvable", "AA:BB", null);
         Assert.DoesNotContain("code d'installation", File.ReadAllText(page));
         Assert.Contains("Bibliothèque à vérifier", File.ReadAllText(page));
     }

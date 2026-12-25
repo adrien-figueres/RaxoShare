@@ -26,6 +26,15 @@
     <Style Selector="Button.sombre"><Setter Property="Background" Value="{DynamicResource Glass}"/></Style>
     <Style Selector="Button.sombre:pointerover /template/ ContentPresenter"><Setter Property="Background" Value="{DynamicResource GlassHot}"/><Setter Property="Foreground" Value="{DynamicResource Ink}"/></Style>
 
+    <!-- Boutons de la fenêtre : réduire, agrandir, fermer -->
+    <Style Selector="Button.fenetre"><Setter Property="Background" Value="Transparent"/><Setter Property="Foreground" Value="{DynamicResource Ink}"/><Setter Property="Padding" Value="0"/><Setter Property="Width" Value="40"/><Setter Property="Height" Value="32"/><Setter Property="MinHeight" Value="32"/><Setter Property="CornerRadius" Value="16"/><Setter Property="HorizontalContentAlignment" Value="Center"/><Setter Property="VerticalContentAlignment" Value="Center"/></Style>
+    <Style Selector="Button.fenetre Path"><Setter Property="Stroke" Value="{DynamicResource Ink}"/></Style>
+    <Style Selector="Button.fenetre:pointerover /template/ ContentPresenter"><Setter Property="Background" Value="{DynamicResource Veil6}"/></Style>
+    <Style Selector="Button.fenetre:pressed /template/ ContentPresenter"><Setter Property="Background" Value="{DynamicResource Veil4}"/></Style>
+    <Style Selector="Button.fenetre.fermer:pointerover /template/ ContentPresenter"><Setter Property="Background" Value="#D93A3A"/></Style>
+    <Style Selector="Button.fenetre.fermer:pressed /template/ ContentPresenter"><Setter Property="Background" Value="#B02A2A"/></Style>
+    <Style Selector="Button.fenetre.fermer:pointerover Path"><Setter Property="Stroke" Value="White"/></Style>
+
     <Style Selector="Button.tile"><Setter Property="Background" Value="Transparent"/><Setter Property="Padding" Value="0"/><Setter Property="CornerRadius" Value="{DynamicResource RBig}"/><Setter Property="HorizontalContentAlignment" Value="Left"/></Style>
     <Style Selector="Button.tile:pointerover /template/ ContentPresenter"><Setter Property="Background" Value="{DynamicResource Veil2}"/></Style>
     <Style Selector="Button.jeu"><Setter Property="Background" Value="Transparent"/><Setter Property="Padding" Value="0"/><Setter Property="CornerRadius" Value="{DynamicResource RMid}"/><Setter Property="HorizontalAlignment" Value="Stretch"/><Setter Property="HorizontalContentAlignment" Value="Stretch"/><Setter Property="ClipToBounds" Value="False"/></Style>

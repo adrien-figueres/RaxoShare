@@ -114,7 +114,7 @@ sealed partial class FenetreAssistant : FenetreParcours
                     RangeeIcone(
                         "M3.4 7.4A1.8 1.8 0 0 1 5.2 5.6h4.2l2 2.4h7.4a1.8 1.8 0 0 1 1.8 1.8v7.4a1.8 1.8 0 0 1-1.8 1.8H5.2a1.8 1.8 0 0 1-1.8-1.8z",
                         "Votre bibliothèque, sans la modifier",
-                        "Les dossiers de LaunchBox et des émulateurs sont seulement lus."
+                        "Les dossiers de vos jeux et de vos émulateurs sont seulement lus."
                     ),
                     RangeeIcone(
                         "M12 2.8 19.6 5.6v5.6c0 4.8-3.2 8.2-7.6 10-4.4-1.8-7.6-5.2-7.6-10V5.6zM8.6 11.8l2.4 2.4 4.4-4.6",
@@ -129,20 +129,20 @@ sealed partial class FenetreAssistant : FenetreParcours
     Control Bibliotheque() =>
         Page(
             "Où sont vos jeux ?",
-            "Le serveur lit ces deux dossiers pour proposer vos jeux aux autres machines.",
-            ChampDossier(
-                "Dossier de LaunchBox",
-                _choix.LaunchBox,
-                valeur => _choix.LaunchBox = valeur,
-                () => Installateur.LaunchBoxProblem(_choix.LaunchBox),
-                "Bibliothèque LaunchBox trouvée"
-            ),
+            "Le serveur reconnaît les émulateurs et les jeux rangés dans ce dossier, par exemple dans « PCSX2\\Roms » ou « Roms\\PS2 ».",
             ChampDossier(
                 "Dossier des émulateurs et des jeux",
                 _choix.Emulators,
                 valeur => _choix.Emulators = valeur,
                 () => Installateur.EmulatorsProblem(_choix.Emulators),
                 "Dossier trouvé"
+            ),
+            ChampDossier(
+                "Dossier de LaunchBox (facultatif)",
+                _choix.LaunchBox,
+                valeur => _choix.LaunchBox = valeur,
+                () => Installateur.LaunchBoxProblem(_choix.LaunchBox),
+                "Sans LaunchBox, laissez ce champ vide. Sinon, ses fiches et ses images sont reprises."
             ),
             Texte(
                 "Images, vidéos, notices et captures : leurs emplacements se règlent ensuite dans le backoffice.",
@@ -350,7 +350,7 @@ sealed partial class FenetreAssistant : FenetreParcours
         if (!_choix.Installed)
         {
             rangees.Children.AddRange([
-                RangeeResume("LaunchBox", _choix.LaunchBox),
+                RangeeResume("LaunchBox", _choix.LaunchBox == "" ? "Non utilisé" : _choix.LaunchBox),
                 RangeeResume("Émulateurs", _choix.Emulators),
                 RangeeResume("Sauvegardes", _choix.Backups + (_choix.AutoBackup ? ", chaque nuit" : ", à la demande")),
             ]);

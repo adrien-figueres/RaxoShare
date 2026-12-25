@@ -153,8 +153,14 @@ public sealed partial class Installateur(ChoixInstallation choix)
         return null;
     }
 
+    /// <summary>LaunchBox est facultatif : un champ vide convient.</summary>
     public static string? LaunchBoxProblem(string chemin)
     {
+        if (chemin == "")
+        {
+            return null;
+        }
+
         if (ProblemeDuDossier(chemin) is { } probleme)
         {
             return probleme;
@@ -184,7 +190,7 @@ public sealed partial class Installateur(ChoixInstallation choix)
         }
 
         if (
-            EstSous(choixCourant.Backups, choixCourant.LaunchBox)
+            (choixCourant.LaunchBox != "" && EstSous(choixCourant.Backups, choixCourant.LaunchBox))
             || EstSous(choixCourant.Backups, choixCourant.Emulators)
         )
         {
@@ -361,9 +367,23 @@ public sealed partial class Installateur(ChoixInstallation choix)
         }
     }
 
-    /// <summary>Dossier parent de LaunchBox ; WriteSettings précise le reste s'il est ailleurs.</summary>
-    string RacineBibliotheque =>
-        Path.GetDirectoryName(Path.TrimEndingDirectorySeparator(choix.LaunchBox)) ?? choix.LaunchBox;
+    /// <summary>
+    /// Dossier parent de LaunchBox, ou des émulateurs sans LaunchBox ; WriteSettings précise le reste s'il est ailleurs.
+    /// </summary>
+    string RacineBibliotheque
+    {
+        get
+        {
+            var dossier = choix.LaunchBox;
+
+            if (dossier == "")
+            {
+                dossier = choix.Emulators;
+            }
+
+            return Path.GetDirectoryName(Path.TrimEndingDirectorySeparator(dossier)) ?? dossier;
+        }
+    }
 
     static string LirePage()
     {
@@ -578,7 +598,11 @@ public sealed partial class Installateur(ChoixInstallation choix)
             }
         }
 
-        Definir(Emplacements.LaunchBox, choix.LaunchBox, Path.Combine(RacineBibliotheque, "Launchbox"));
+        if (choix.LaunchBox != "")
+        {
+            Definir(Emplacements.LaunchBox, choix.LaunchBox, Path.Combine(RacineBibliotheque, "Launchbox"));
+        }
+
         Definir(Emplacements.Emulators, choix.Emulators, Path.Combine(RacineBibliotheque, "Emulateurs"));
         Definir(Emplacements.Backups, choix.Backups, DefaultBackups);
         json["Places"] = places;

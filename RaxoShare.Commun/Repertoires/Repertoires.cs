@@ -70,7 +70,8 @@ public static class TypesElement
 }
 
 /// <summary>Player : émulateur qui fait tourner les jeux du répertoire (voir IdentifiantsEmulateurs), ou vide.
-/// Files et Size valent -1 tant que le serveur compte encore. Preview : chemins de quelques images du répertoire.</summary>
+/// Files et Size valent -1 tant que le serveur compte encore. Preview : chemins de quelques images du répertoire.
+/// Library : dossier fixe de RaxoShare. Rights : droits dans le dossier ouvert, ou null avec un serveur plus ancien.</summary>
 public record InfosRepertoire(
     string Id,
     string Name,
@@ -81,7 +82,9 @@ public record InfosRepertoire(
     int Files,
     long Size,
     List<string> Preview,
-    string Player = ""
+    string Player = "",
+    bool Library = false,
+    DroitsDossier? Rights = null
 );
 
 /// <summary>Path est relatif au répertoire, avec des « / ». Stamp change quand l'image de l'élément change.</summary>
@@ -114,6 +117,8 @@ public record ModificationRepertoire(
     string Player = ""
 );
 
+/// <summary>Library : dossier fixe de RaxoShare. Detailed : ses droits viennent de règles, et non de Read et Write.
+/// Folders : nombre de sous-dossiers qui ont leurs propres règles. DiskProblem : ce que le système du serveur empêche.</summary>
 public record AdministrationRepertoire(
     string Id,
     string Name,
@@ -127,7 +132,12 @@ public record AdministrationRepertoire(
     string? Problem,
     int Files,
     long Size,
-    string Player = ""
+    string Player = "",
+    bool Library = false,
+    bool Detailed = false,
+    int Folders = 0,
+    LimitesDossier? Limits = null,
+    string? DiskProblem = null
 );
 
 public record DemandeNom(string Name);

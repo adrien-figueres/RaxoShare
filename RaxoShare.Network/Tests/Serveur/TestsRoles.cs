@@ -25,7 +25,7 @@ public class TestsRoles(ServeurEssai essai) : IClassFixture<ServeurEssai>
                         essai.Store.Admin(fondateur).Invite,
                         utilisateur,
                         utilisateur,
-                        "mot de passe " + utilisateur,
+                        MotsDePasseEssai.Pour(utilisateur),
                         "PC-" + utilisateur
                     )
                 )
@@ -168,7 +168,7 @@ public class TestsRoles(ServeurEssai essai) : IClassFixture<ServeurEssai>
     public async Task Suspension_blocks_the_account_and_keeps_its_devices()
     {
         var (serveur, id) = await Inscrire("puni", Roles.Member);
-        var web = essai.Store.Login(new("puni", "mot de passe puni", null))!.Token;
+        var web = essai.Store.Login(new("puni", MotsDePasseEssai.Pour("puni"), null))!.Token;
         var fondateur = essai.Founder();
         essai.Store.Suspend(fondateur, id, 24);
         var refus = await Assert.ThrowsAsync<ErreurServeurException>(() => serveur.CatalogAsync());
@@ -178,7 +178,7 @@ public class TestsRoles(ServeurEssai essai) : IClassFixture<ServeurEssai>
 
         Assert.Equal(
             403,
-            Assert.Throws<RefusException>(() => essai.Store.Login(new("puni", "mot de passe puni", null))).Status
+            Assert.Throws<RefusException>(() => essai.Store.Login(new("puni", MotsDePasseEssai.Pour("puni"), null))).Status
         );
 
         // Un mauvais mot de passe ne révèle pas la suspension.

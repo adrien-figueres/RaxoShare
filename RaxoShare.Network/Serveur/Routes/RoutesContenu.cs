@@ -29,6 +29,16 @@ public static class RoutesContenu
             comptes.Require(sessionDe(requete), Roles.Founder);
         }
 
+        void VerifierAcces(DemandeMasquage demande, HttpContext requete)
+        {
+            var identite = comptes.IdentiteDe(sessionDe(requete));
+
+            foreach (var cle in demande.Keys ?? [])
+            {
+                contenu.VerifierAcces(cle ?? "", identite);
+            }
+        }
+
         async Task<IResult> EnvoyerMiniature(string? image, HttpContext requete)
         {
             if (image is null)
@@ -54,12 +64,13 @@ public static class RoutesContenu
         {
             ExigerAdministrateur(requete);
 
-            return contenu.Open(root, path);
+            return contenu.Open(root, path, comptes.IdentiteDe(sessionDe(requete)));
         });
 
         groupe.MapGet("/thumb", async (string key, HttpContext requete) =>
         {
             ExigerAdministrateur(requete);
+            contenu.VerifierAcces(key, comptes.IdentiteDe(sessionDe(requete)));
             requete.Response.Headers.CacheControl = "private, max-age=600";
 
             return await EnvoyerMiniature(contenu.Picture(key), requete);
@@ -78,6 +89,7 @@ public static class RoutesContenu
         groupe.MapPost("/hide", async (DemandeMasquage demande, HttpContext requete) =>
         {
             ExigerAdministrateur(requete);
+            VerifierAcces(demande, requete);
             await contenu.HideAsync(demande);
 
             var action = demande.Hidden ? "masqué" : "réaffiché";

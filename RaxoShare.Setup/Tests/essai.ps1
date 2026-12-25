@@ -124,7 +124,8 @@ function Test-Enabled($name)
 }
 
 $setup = "$in\RaxoShare-Serveur-Setup.exe"
-$password = 'un mot de passe long'
+# Tiré au hasard à chaque lancement : aucun mot de passe n'est écrit dans le dépôt.
+$password = [guid]::NewGuid().ToString('N')
 
 function Get-Session($port)
 {

@@ -17,14 +17,17 @@
   <section class="hero">
     <div>
       <p id="accueil" class="accueil" hidden></p>
-      <h1>Vos jeux, sur toutes vos machines.</h1>
+      <h1>Vos jeux, sur&nbsp;toutes vos&nbsp;machines.</h1>
       <p>Un PC garde la bibliothèque. Le launcher y prend le jeu choisi, avec son émulateur, et le lance sur votre machine.</p>
       <div class="actions">
-        <a class="btn main grand" id="dl" href="/download/launcher" hidden>
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7.4 10.6 12 15.2l4.6-4.6M4.6 19.6h14.8"/></svg>Télécharger le launcher</a>
-        <a class="btn grand" id="apk" href="/download/android" hidden>App Android</a>
+        <a class="btn main telecharger" id="dl" href="/download/launcher" hidden>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 2h9.5v9.5H2zM12.5 2H22v9.5h-9.5zM2 12.5h9.5V22H2zM12.5 12.5H22V22h-9.5z"/></svg>
+          <span>Télécharger le launcher<small id="version">Pour Windows 11</small></span></a>
+        <a class="btn telecharger android" id="apk" href="/download/android" hidden>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path fill-rule="evenodd" d="M1 18.5a11 11 0 0 1 22 0zM5.9 14.4a1.15 1.15 0 1 0 2.3 0 1.15 1.15 0 1 0-2.3 0zM15.8 14.4a1.15 1.15 0 1 0 2.3 0 1.15 1.15 0 1 0-2.3 0z"/><path class="antennes" d="M4.6 5.2l2.6 4.4M19.4 5.2l-2.6 4.4"/></svg>
+          <span>Télécharger l'app<small id="version-android">Pour Android</small></span></a>
       </div>
-      <p class="note" id="version">Pour Windows 11.</p>
+      <p class="note" id="absent" hidden>Le launcher n'est pas encore publié sur ce serveur.</p>
     </div>
     <div class="trio" aria-hidden="true">
       <span class="boite"><span class="solide"><span class="avant"><span class="motif m2"></span></span><span class="tranche"><b>RaxoShare</b></span><span class="cote"></span></span></span>
@@ -33,26 +36,26 @@
     </div>
   </section>
 
-  <section class="tour" aria-roledescription="carrousel" aria-label="Présentation du launcher">
-    <div class="piste" id="piste">
-      <article>
-        <div class="vue v1" aria-hidden="true"><div class="rayon"><span class="motif m1"></span><span class="motif m2"></span><span class="motif m3"></span><span class="motif m4"></span><span class="motif m1"></span></div><div class="rayon bas"><span class="motif m3"></span><span class="motif m4"></span><span class="motif m2"></span><span class="motif m1"></span><span class="motif m3"></span></div></div>
-        <div><h2>Un Store à vous</h2><p>Toute la bibliothèque du serveur, console par console : jaquettes, images, vidéos et notices.</p></div>
-      </article>
-      <article>
-        <div class="vue v2" aria-hidden="true"><span class="motif m2"></span><div class="barre"><i></i></div><small>Copie du jeu…</small></div>
-        <div><h2>Installez en un clic</h2><p>Le jeu et son émulateur sont copiés sur votre disque. Une copie interrompue reprend où elle s'était arrêtée.</p></div>
-      </article>
-      <article>
-        <div class="vue v3" aria-hidden="true"><p>Quelqu'un a battu le dernier boss ?</p><p class="moi">Oui, avec le bouclier !</p><p>Je relance ma partie ce soir.</p></div>
-        <div><h2>Retrouvez les autres</h2><p>Forums, messages privés, profils, captures et succès : voyez qui est en ligne et à quoi chacun joue.</p></div>
-      </article>
-      <article>
-        <div class="vue v4" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 2.8 19.6 5.6v5.6c0 4.8-3.2 8.2-7.6 10-4.4-1.8-7.6-5.2-7.6-10V5.6zM8.6 11.8l2.4 2.4 4.4-4.6"/></svg></div>
-        <div><h2>Tout reste chez vous</h2><p>Le serveur tourne sur un de vos PC. Les échanges sont chiffrés, et chaque machine peut être révoquée.</p></div>
-      </article>
-    </div>
-    <div class="points" id="points"></div>
+  <section class="atouts" aria-label="Présentation du launcher">
+    <article class="large">
+      <div class="vue v1" aria-hidden="true"><div class="rayon"><span class="motif m4"></span><span class="motif m1"></span><span class="motif m2"></span><span class="motif m3"></span><span class="motif m4"></span><span class="motif m1"></span><span class="motif m2"></span><span class="motif m3"></span><span class="motif m4"></span></div><div class="rayon bas"><span class="motif m2"></span><span class="motif m3"></span><span class="motif m4"></span><span class="motif m1"></span><span class="motif m3"></span><span class="motif m2"></span><span class="motif m4"></span><span class="motif m1"></span><span class="motif m3"></span></div></div>
+      <div class="texte"><h2>Un Store à vous</h2><p>Toute la bibliothèque du serveur, console par console : jaquettes, images, vidéos et notices.</p></div>
+    </article>
+    <article>
+      <div class="vue v2" aria-hidden="true"><span class="motif m2"></span><div class="barre"><i></i></div><small>Copie du jeu…</small></div>
+      <div class="texte"><h2>Installez en un clic</h2><p>Le jeu et son émulateur sont copiés sur votre disque. Une copie interrompue reprend où elle s'était arrêtée.</p></div>
+    </article>
+    <article>
+      <div class="vue v3" aria-hidden="true"><p>Quelqu'un a battu le dernier boss&nbsp;?</p><p class="moi">Oui, avec le bouclier&nbsp;!</p><p>Je relance ma partie ce soir.</p></div>
+      <div class="texte"><h2>Retrouvez les autres</h2><p>Forums, messages privés, profils, captures et succès : voyez qui est en ligne et à quoi chacun joue.</p></div>
+    </article>
+    <article class="large">
+      <div class="vue v4" aria-hidden="true">
+        <svg viewBox="0 0 24 24"><path d="M12 2.8 19.6 5.6v5.6c0 4.8-3.2 8.2-7.6 10-4.4-1.8-7.6-5.2-7.6-10V5.6zM8.6 11.8l2.4 2.4 4.4-4.6"/></svg>
+        <ul><li>PC du salon<b>Autorisé</b></li><li>PC portable<b>Autorisé</b></li><li class="revoque">Ancien téléphone<b>Révoqué</b></li></ul>
+      </div>
+      <div class="texte"><h2>Tout reste chez vous</h2><p>Le serveur tourne sur un de vos PC. Les échanges sont chiffrés, et chaque machine peut être révoquée.</p></div>
+    </article>
   </section>
 
   <section class="etapes">

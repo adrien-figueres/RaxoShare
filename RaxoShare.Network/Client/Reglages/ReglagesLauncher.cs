@@ -25,6 +25,9 @@ public sealed record ReglagesLauncher(
     /// <summary>Notifications refusées (voir TypesNouveaute) ; null : toutes sont affichées.</summary>
     public List<string>? Muted { get; init; }
 
+    /// <summary>Sons de navigation du thème : survol, clics, changements de page.</summary>
+    public bool InterfaceSounds { get; init; } = true;
+
     /// <summary>Envoyer les réglages des émulateurs de ce PC dès qu'ils changent (administrateurs).</summary>
     public bool ShareEmulators { get; init; }
 

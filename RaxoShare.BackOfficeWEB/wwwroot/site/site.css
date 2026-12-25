@@ -1,88 +1,172 @@
 /* Site vitrine : téléchargement du launcher et présentation. */
-.accueil {
-    display: inline-block;
-    margin: 0 0 24px !important;
-    padding: 9px 20px;
-    border-radius: 20px;
-    background: var(--panel2);
-    color: var(--ink) !important;
-    font-size: 17px !important;
-    font-weight: 700;
-}
-
-.grand {
-    min-height: 62px;
-    padding: 0 32px;
-    border-radius: 31px;
-    font-size: 19px;
-}
-
-.grand svg {
-    width: 25px;
-    fill: none;
-    stroke: currentColor;
-    stroke-width: 2.6;
-    stroke-linecap: round;
-    stroke-linejoin: round;
-}
-
-.hero .note {
-    margin: 20px 0 0;
-    font-size: 16px;
-}
-
-/* Carrousel */
-.tour {
-    width: 100vw;
-    margin: 10px 0 90px calc(50% - 50vw);
-}
-
 body {
     overflow-x: clip;
 }
 
-.piste {
+.site {
+    max-width: 1480px;
+    margin: 0 auto;
+    padding: 0 var(--pad);
+}
+
+.site > header {
     display: flex;
-    gap: 28px;
-    overflow-x: auto;
-    scroll-snap-type: x mandatory;
-    scrollbar-width: none;
-    padding: 20px max(var(--pad), 50vw - 440px) 26px;
-}
-
-.piste::-webkit-scrollbar {
-    display: none;
-}
-
-.piste article {
-    flex: 0 0 min(880px, 86%);
-    scroll-snap-align: center;
-    display: grid;
-    grid-template-columns: 1.15fr 1fr;
+    justify-content: space-between;
     align-items: center;
-    border-radius: 38px;
-    overflow: hidden;
+    gap: 16px;
+    padding: 28px 0;
+}
+
+.site > header .logo {
+    font-size: 28px;
+}
+
+/* Accueil */
+.hero {
+    display: grid;
+    grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
+    gap: 40px;
+    align-items: center;
+    min-height: min(74vh, 760px);
+    padding: 24px 0 72px;
+}
+
+.hero h1 {
+    font-size: clamp(42px, 5.6vw, 88px);
+    line-height: 1.04;
+}
+
+.hero p {
+    max-width: 44ch;
+    margin: 26px 0 36px;
+    color: var(--mut);
+    font-size: 21px;
+}
+
+.hero .accueil {
+    display: inline-block;
+    margin: 0 0 24px;
+    padding: 9px 20px;
+    border-radius: 20px;
     background: var(--panel2);
-    box-shadow: 0 26px 60px rgb(0 0 0 / 0.26);
+    color: var(--ink);
+    font-size: 17px;
+    font-weight: 700;
 }
 
-.piste article > div:last-child {
-    padding: 34px 44px 34px 40px;
+.hero .note {
+    margin: 20px 0 0;
+    font-size: 17px;
 }
 
-.piste h2 {
-    font-size: clamp(29px, 3.2vw, 40px);
-    margin-bottom: 14px;
+/* Boutons de téléchargement : logo du système, action, puis version */
+.telecharger {
+    justify-content: flex-start;
+    gap: 14px;
+    min-height: 72px;
+    padding: 12px 26px 12px 22px;
+    border-radius: 36px;
+    font-size: 19px;
 }
 
-.piste p {
+.telecharger svg {
+    flex: none;
+    width: 30px;
+    height: 30px;
+    fill: currentColor;
+}
+
+.telecharger small {
+    display: block;
+    margin-top: 3px;
+    font-size: 14px;
+    font-weight: 600;
+}
+
+.telecharger.android svg {
+    width: 34px;
+    height: 34px;
+    color: #3ddc84;
+}
+
+.telecharger .antennes {
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.5;
+    stroke-linecap: round;
+}
+
+/* Boîtes de jeux */
+.trio {
+    --u: clamp(1px, 0.115vw, 1.7px);
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    height: calc(var(--u) * 260);
+}
+
+.trio .boite {
+    margin: 0 calc(var(--u) * -10);
+    animation: float 6s ease-in-out infinite alternate;
+}
+
+.trio .boite:nth-child(1) {
+    --ry: 38deg;
+    translate: 0 calc(var(--u) * 20);
+}
+
+.trio .boite:nth-child(2) {
+    z-index: 1;
+    translate: 0 calc(var(--u) * -8);
+    animation-delay: -2s;
+}
+
+.trio .boite:nth-child(3) {
+    --ry: -30deg;
+    margin-left: 0;
+    translate: 0 calc(var(--u) * 26);
+    animation-delay: -4s;
+}
+
+/* Présentation : quatre cartes, la plus large change de côté à chaque rangée */
+.atouts {
+    display: grid;
+    grid-template-columns: repeat(12, 1fr);
+    gap: 28px;
+    padding-bottom: 104px;
+}
+
+.atouts article {
+    grid-column: span 5;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    border-radius: 34px;
+    background: var(--panel2);
+}
+
+.atouts .large {
+    grid-column: span 7;
+}
+
+.texte {
+    padding: 28px 34px 34px;
+}
+
+.texte h2 {
+    margin-bottom: 10px;
+    font-size: clamp(26px, 2.3vw, 34px);
+}
+
+.texte p {
+    max-width: 56ch;
     color: var(--mut);
     font-size: 18px;
 }
 
 .vue {
     position: relative;
-    height: 350px;
+    height: 340px;
     overflow: hidden;
     display: grid;
     place-content: center;
@@ -92,6 +176,7 @@ body {
 .vue .motif {
     position: relative;
     display: block;
+    flex: none;
     width: 92px;
     height: 130px;
     border-radius: 6px;
@@ -113,6 +198,11 @@ body {
     padding: 0 0 12px;
     border-bottom: 9px solid rgb(255 246 238 / 0.2);
     animation: rayon 16s ease-in-out infinite alternate;
+}
+
+.rayon .motif {
+    width: 84px;
+    height: 118px;
 }
 
 .rayon.bas {
@@ -181,17 +271,16 @@ body {
     background: linear-gradient(150deg, #1f7a72, #27304f);
 }
 
-.piste .v3 p {
+.v3 p {
     max-width: 86%;
     padding: 13px 20px;
     border-radius: 22px 22px 22px 6px;
     background: rgb(0 0 0 / 0.28);
-    color: var(--ink);
     font-size: 16px;
     font-weight: 600;
 }
 
-.piste .v3 .moi {
+.v3 .moi {
     justify-self: end;
     border-radius: 22px 22px 6px;
     background: var(--acc);
@@ -199,54 +288,54 @@ body {
 }
 
 .v4 {
+    grid-auto-flow: column;
+    align-items: center;
+    gap: clamp(24px, 4vw, 64px);
+    padding: 0 28px;
     background: linear-gradient(150deg, #a8502f, #5a2348);
 }
 
 .v4 svg {
-    width: 150px;
+    width: clamp(90px, 11vw, 160px);
     fill: none;
     stroke: #fff1dc;
     stroke-width: 1.4;
     stroke-linecap: round;
     stroke-linejoin: round;
-    filter: drop-shadow(0 16px 26px rgb(0 0 0 / 0.35));
 }
 
-.points {
-    display: flex;
-    justify-content: center;
-    gap: 4px;
-}
-
-.points button {
-    width: 34px;
-    height: 34px;
+.v4 ul {
+    display: grid;
+    gap: 12px;
+    width: clamp(200px, 24vw, 330px);
+    margin: 0;
     padding: 0;
-    border: 0;
-    background: none;
-    cursor: pointer;
+    list-style: none;
 }
 
-.points button::before {
-    content: '';
-    display: block;
-    width: 12px;
-    height: 12px;
-    margin: auto;
-    border-radius: 6px;
-    background: rgb(255 246 238 / 0.32);
-    transition:
-        width 0.4s var(--smooth),
-        background 0.3s;
+.v4 li {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 2px 14px;
+    padding: 13px 20px;
+    border-radius: 18px;
+    background: rgb(0 0 0 / 0.28);
+    font-size: 16px;
+    font-weight: 600;
 }
 
-.points button[aria-current]::before {
-    width: 30px;
-    background: var(--acc);
+.v4 li b {
+    color: var(--ok);
 }
 
+.v4 .revoque b {
+    color: #ffb8aa;
+}
+
+/* Premiers pas */
 .etapes {
-    padding-bottom: 60px;
+    padding-bottom: 72px;
 }
 
 .etapes h2 {
@@ -294,21 +383,64 @@ body {
     overflow-wrap: anywhere;
 }
 
-@media (max-width: 860px) {
-    .piste article {
+.site footer {
+    padding: 32px 0 56px;
+    color: var(--mut);
+    font-size: 15px;
+}
+
+@media (max-width: 960px) {
+    .hero {
         grid-template-columns: 1fr;
+        gap: 16px;
+        padding-bottom: 56px;
+    }
+
+    .trio {
+        --u: clamp(0.8px, 0.24vw, 1.4px);
+        order: -1;
+    }
+
+    .atouts {
+        gap: 20px;
+        padding-bottom: 72px;
+    }
+
+    .atouts article,
+    .atouts .large {
+        grid-column: 1 / -1;
     }
 
     .vue {
-        height: 250px;
+        height: 290px;
     }
 
-    .piste article > div:last-child {
-        padding: 26px 28px 32px;
+    .rayon .motif {
+        width: 68px;
+        height: 96px;
     }
 
     .etapes ol {
         grid-template-columns: 1fr;
         gap: 26px;
+    }
+}
+
+@media (max-width: 520px) {
+    .telecharger {
+        width: 100%;
+    }
+
+    .texte {
+        padding: 24px 26px 28px;
+    }
+
+    .v4 {
+        padding: 0 18px;
+        gap: 18px;
+    }
+
+    .v4 svg {
+        width: 72px;
     }
 }

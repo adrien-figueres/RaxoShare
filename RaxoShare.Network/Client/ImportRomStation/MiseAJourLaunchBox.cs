@@ -4,7 +4,7 @@ using System.Text.RegularExpressions;
 namespace RaxoShare.Network.Client.ImportRomStation;
 
 /// <summary>
-/// Range les jeux téléchargés par RomStation, puis importe émulateurs, jeux et images dans LaunchBox, avec
+/// Range les émulateurs et les jeux téléchargés par RomStation, puis importe émulateurs, jeux et images dans LaunchBox, avec
 /// Import-Emulateurs.ps1.
 /// </summary>
 public sealed partial class MiseAJourLaunchBox(DossiersImport dossiers)
@@ -52,19 +52,37 @@ public sealed partial class MiseAJourLaunchBox(DossiersImport dossiers)
             message += $" Jeux ajoutés : {bilan.Groups[1].Value}. Jeux retirés : {bilan.Groups[2].Value}.";
         }
 
-        var nonRanges = resultat
-            .Lignes
-            .Select(ligne => NonRange().Match(ligne))
+        return message + ResumerRomStation(resultat.Lignes);
+    }
+
+    /// <summary>Émulateurs importés, puis ce qui est resté dans RomStation, d'après les lignes de Ranger-RomStation.py.</summary>
+    public static string ResumerRomStation(IReadOnlyCollection<string> lignes)
+    {
+        var resume = "";
+        var importes = Extraire(lignes, EmulateurImporte());
+        var restes = Extraire(lignes, EmulateurNonImporte());
+        restes.AddRange(Extraire(lignes, NonRange()));
+
+        if (importes.Count > 0)
+        {
+            resume += "\nÉmulateurs importés :\n" + string.Join('\n', importes);
+        }
+
+        if (restes.Count > 0)
+        {
+            resume += "\nRestés dans RomStation :\n" + string.Join('\n', restes);
+        }
+
+        return resume;
+    }
+
+    static List<string> Extraire(IReadOnlyCollection<string> lignes, Regex modele)
+    {
+        return lignes
+            .Select(ligne => modele.Match(ligne))
             .Where(trouve => trouve.Success)
             .Select(trouve => trouve.Groups[1].Value)
             .ToList();
-
-        if (nonRanges.Count > 0)
-        {
-            message += "\nRestés dans RomStation :\n" + string.Join('\n', nonRanges);
-        }
-
-        return message;
     }
 
     /// <summary>Chaîne PowerShell entre apostrophes : rien n'y est interprété.</summary>
@@ -75,6 +93,14 @@ public sealed partial class MiseAJourLaunchBox(DossiersImport dossiers)
 
     [GeneratedRegex(@"Jeux ajoutés : (\d+) \| Jeux retirés : (\d+)")]
     private static partial Regex Bilan();
+
+    /// <summary>« Nestopia (Nintendo Entertainment System) ».</summary>
+    [GeneratedRegex(@"^  émulateur importé : (.+)$")]
+    private static partial Regex EmulateurImporte();
+
+    /// <summary>« Titre (raison) », pour un émulateur inconnu ou encore en téléchargement.</summary>
+    [GeneratedRegex(@"^  émulateur (?:non importé|en attente) : (.+)$")]
+    private static partial Regex EmulateurNonImporte();
 
     /// <summary>« Titre - 1234 : raison », écrit par Ranger-RomStation.py.</summary>
     [GeneratedRegex(@"^   - (.+ - \d+ : .+)$")]

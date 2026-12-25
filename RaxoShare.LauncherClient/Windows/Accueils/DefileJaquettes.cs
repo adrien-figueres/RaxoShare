@@ -64,6 +64,8 @@ sealed class DefileJaquettes : Control
                 return;
             }
 
+            evenement.Handled = true;
+
             if (i == (int)_arrivee)
             {
                 Open();
@@ -117,6 +119,10 @@ sealed class DefileJaquettes : Control
         if (maintenant)
         {
             _position = i;
+        }
+        else
+        {
+            SonsInterface.Play(GesteInterface.Survol);
         }
 
         Chosen?.Invoke(_jeux[i], i, _jeux.Count);

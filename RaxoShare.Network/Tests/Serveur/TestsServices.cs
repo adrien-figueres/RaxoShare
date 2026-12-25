@@ -239,7 +239,7 @@ public class TestsServices(ServeurEssai essai) : IClassFixture<ServeurEssai>
 
         Directory.CreateDirectory(Path.Combine(repertoire.Path, "clone"));
         File.WriteAllText(Path.Combine(repertoire.Path, "clone", "disque.chd"), "x");
-        var plan = partages.Plan(repertoire.Id, Roles.Member, "clone.zip");
+        var plan = partages.Plan(repertoire.Id, IdentiteDossiers.DuRole(Roles.Member), "clone.zip");
 
         Assert.Equal(
             ["bios.zip", "clone.zip", "clone/disque.chd", "parent.zip"],
@@ -248,10 +248,10 @@ public class TestsServices(ServeurEssai essai) : IClassFixture<ServeurEssai>
 
         Assert.Equal(["puce"], plan.Missing);
         Assert.Equal(("clone", "Mon jeu (Japon)"), (plan.Rom, plan.Title));
-        Assert.Throws<RefusException>(() => partages.Plan(repertoire.Id, Roles.Member, "autre.zip"));
-        Assert.Throws<RefusException>(() => partages.Plan(repertoire.Id, Roles.Member, "bios.zip"));
-        Assert.Throws<RefusException>(() => partages.Plan(repertoire.Id, Roles.Guest, "clone.zip"));
-        Assert.Throws<RefusException>(() => partages.Plan(repertoire.Id, Roles.Member, "../data/server.pfx"));
+        Assert.Throws<RefusException>(() => partages.Plan(repertoire.Id, IdentiteDossiers.DuRole(Roles.Member), "autre.zip"));
+        Assert.Throws<RefusException>(() => partages.Plan(repertoire.Id, IdentiteDossiers.DuRole(Roles.Member), "bios.zip"));
+        Assert.Throws<RefusException>(() => partages.Plan(repertoire.Id, IdentiteDossiers.DuRole(Roles.Guest), "clone.zip"));
+        Assert.Throws<RefusException>(() => partages.Plan(repertoire.Id, IdentiteDossiers.DuRole(Roles.Member), "../data/server.pfx"));
 
         Assert.Contains(partages.Missing(), cible =>
             cible is { Title: "Mon jeu (Japon)", Group: "Arcade", Rom: "clone" }
@@ -454,7 +454,7 @@ public class TestsServices(ServeurEssai essai) : IClassFixture<ServeurEssai>
                 {
                     ["key"] = "cle",
                     ["user"] = "moi",
-                    ["password"] = "secret",
+                    ["password"] = MotsDePasseEssai.Pour("emumovies"),
                 }
             )
         );
@@ -487,12 +487,12 @@ public class TestsServices(ServeurEssai essai) : IClassFixture<ServeurEssai>
     [Fact]
     public async Task Only_founders_manage_services()
     {
-        essai.Store.AddUser(essai.Founder(), new("chef-serv", "", "mot de passe chef", Roles.Admin));
+        essai.Store.AddUser(essai.Founder(), new("chef-serv", "", MotsDePasseEssai.Pour("chef"), Roles.Admin));
 
         using var chef = new ConnexionServeur(
             essai.Address,
             essai.Fingerprint,
-            essai.Store.Login(new("chef-serv", "mot de passe chef", "PC"))!.Token
+            essai.Store.Login(new("chef-serv", MotsDePasseEssai.Pour("chef"), "PC"))!.Token
         );
 
         Assert.Equal(IdentifiantsEmulateurs.All, (await chef.ToolsAsync()).Select(emulateur => emulateur.Id));

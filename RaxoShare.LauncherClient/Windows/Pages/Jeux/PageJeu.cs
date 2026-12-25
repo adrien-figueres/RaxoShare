@@ -58,7 +58,12 @@ sealed class PageJeu(Bureau bureau, string id) : Page(bureau)
         else if (actif)
         {
             actions.Children.Add(Ui.Button("Jouer", () => Shell.Play(jeu), true));
-            actions.Children.Add(Glass("Désinstaller", () => S.Games.Uninstall(id)));
+
+            // Un jeu sur place est l'original : le désinstaller effacerait la seule copie.
+            if (!S.Games.IsInPlace(id))
+            {
+                actions.Children.Add(Glass("Désinstaller", () => S.Games.Uninstall(id)));
+            }
         }
         else if (S.CanInstall)
         {

@@ -336,7 +336,7 @@ public sealed partial class ServiceSauvegardes(
     {
         var depart = config.Place(id);
 
-        if (depart == "")
+        if (depart == "" || config.EstFacultatifEtAbsent(id))
         {
             return;
         }

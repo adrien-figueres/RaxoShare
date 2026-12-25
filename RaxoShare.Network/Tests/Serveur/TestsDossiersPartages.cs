@@ -38,7 +38,7 @@ public class TestsDossiersPartages
 
         var partages = fictive
             .Repertoires
-            .List(Roles.Guest)
+            .List(IdentiteDossiers.DuRole(Roles.Guest))
             .Select(partage => partage.Id)
             .ToList();
 
@@ -53,14 +53,14 @@ public class TestsDossiersPartages
 
         var elements = fictive
             .Repertoires
-            .Open(Emplacements.Games, Roles.Guest, "")
+            .Open(Emplacements.Games, IdentiteDossiers.DuRole(Roles.Guest), "")
             .Items
             .Select(element => element.Name)
             .ToList();
 
         Assert.Equal(["Petit Jeu", "disque.iso", "vacances.jpg"], elements);
-        Assert.True(fictive.Repertoires.File_(Emplacements.Games, Roles.Guest, "disque.iso").Exists);
-        Assert.Equal(2, fictive.Repertoires.Folder(Emplacements.Games, Roles.Guest, "Petit Jeu").Files.Count);
+        Assert.True(fictive.Repertoires.File_(Emplacements.Games, IdentiteDossiers.DuRole(Roles.Guest), "disque.iso").Exists);
+        Assert.Equal(2, fictive.Repertoires.Folder(Emplacements.Games, IdentiteDossiers.DuRole(Roles.Guest), "Petit Jeu").Files.Count);
     }
 
     [Fact]
@@ -73,14 +73,14 @@ public class TestsDossiersPartages
         await fictive.MasquerAsync(jeu.Key);
         await fictive.MasquerAsync("game:a");
 
-        Assert.DoesNotContain(fictive.Repertoires.Open(Emplacements.Games, Roles.Founder, "").Items, element =>
+        Assert.DoesNotContain(fictive.Repertoires.Open(Emplacements.Games, IdentiteDossiers.DuRole(Roles.Founder), "").Items, element =>
             element.Name == "Petit Jeu"
         );
 
-        VerifierRefus(404, () => fictive.Repertoires.File_(Emplacements.Games, Roles.Founder, "Petit Jeu/niveau.dat"));
+        VerifierRefus(404, () => fictive.Repertoires.File_(Emplacements.Games, IdentiteDossiers.DuRole(Roles.Founder), "Petit Jeu/niveau.dat"));
 
         VerifierRefus(404, () =>
-            fictive.Repertoires.File_(Emplacements.Emulators, Roles.Founder, "Emu/Roms/Alpha/a.bin")
+            fictive.Repertoires.File_(Emplacements.Emulators, IdentiteDossiers.DuRole(Roles.Founder), "Emu/Roms/Alpha/a.bin")
         );
 
         Assert.True(
@@ -88,7 +88,7 @@ public class TestsDossiersPartages
         );
 
         await fictive.ReafficherAsync(jeu.Key);
-        Assert.True(fictive.Repertoires.File_(Emplacements.Games, Roles.Guest, "Petit Jeu/niveau.dat").Exists);
+        Assert.True(fictive.Repertoires.File_(Emplacements.Games, IdentiteDossiers.DuRole(Roles.Guest), "Petit Jeu/niveau.dat").Exists);
     }
 
     [Fact]
@@ -99,7 +99,7 @@ public class TestsDossiersPartages
         await fictive.ReafficherAsync("emulators:Emu/Roms/Alpha");
 
         Assert.Contains("Alpha", fictive.Titres());
-        Assert.True(fictive.Repertoires.File_(Emplacements.Emulators, Roles.Guest, "Emu/Roms/Alpha/a.bin").Exists);
+        Assert.True(fictive.Repertoires.File_(Emplacements.Emulators, IdentiteDossiers.DuRole(Roles.Guest), "Emu/Roms/Alpha/a.bin").Exists);
     }
 
     [Fact]
@@ -130,15 +130,15 @@ public class TestsDossiersPartages
     {
         using var fictive = await AvecDossierDeJeuxAsync();
 
-        Assert.Contains(fictive.Repertoires.Open(Emplacements.Games, Roles.Guest, "").Items, element =>
+        Assert.Contains(fictive.Repertoires.Open(Emplacements.Games, IdentiteDossiers.DuRole(Roles.Guest), "").Items, element =>
             element.Name == "Petit Jeu"
         );
 
-        Assert.True(fictive.Repertoires.File_(Emplacements.Games, Roles.Founder, "Petit Jeu/petitjeu.exe").Exists);
-        var archive = fictive.Repertoires.Folder(Emplacements.Games, Roles.Founder, "Petit Jeu");
+        Assert.True(fictive.Repertoires.File_(Emplacements.Games, IdentiteDossiers.DuRole(Roles.Founder), "Petit Jeu/petitjeu.exe").Exists);
+        var archive = fictive.Repertoires.Folder(Emplacements.Games, IdentiteDossiers.DuRole(Roles.Founder), "Petit Jeu");
         Assert.Equal("Petit Jeu", archive.Name);
         Assert.Contains(archive.Files, fichier => fichier.Entry == "Petit Jeu/petitjeu.exe");
-        Assert.True(fictive.Repertoires.File_(Emplacements.Games, Roles.Guest, "vacances.jpg").Exists);
+        Assert.True(fictive.Repertoires.File_(Emplacements.Games, IdentiteDossiers.DuRole(Roles.Guest), "vacances.jpg").Exists);
     }
 
     [Fact]
@@ -157,12 +157,12 @@ public class TestsDossiersPartages
             )
         );
 
-        Assert.DoesNotContain(fictive.Repertoires.Open(Emplacements.Emulators, Roles.Guest, "").Items, element =>
+        Assert.DoesNotContain(fictive.Repertoires.Open(Emplacements.Emulators, IdentiteDossiers.DuRole(Roles.Guest), "").Items, element =>
             element.Name == "Prive"
         );
 
-        VerifierRefus(404, () => fictive.Repertoires.File_(Emplacements.Emulators, Roles.Guest, "Prive/secret.txt"));
-        Assert.True(fictive.Repertoires.File_(prive.Id, Roles.Founder, "secret.txt").Exists);
+        VerifierRefus(404, () => fictive.Repertoires.File_(Emplacements.Emulators, IdentiteDossiers.DuRole(Roles.Guest), "Prive/secret.txt"));
+        Assert.True(fictive.Repertoires.File_(prive.Id, IdentiteDossiers.DuRole(Roles.Founder), "secret.txt").Exists);
     }
 
     [Fact]
@@ -182,7 +182,7 @@ public class TestsDossiersPartages
             )
         );
 
-        Assert.DoesNotContain(fictive.Repertoires.List(Roles.Guest), partage => partage.Id == Emplacements.Images);
+        Assert.DoesNotContain(fictive.Repertoires.List(IdentiteDossiers.DuRole(Roles.Guest)), partage => partage.Id == Emplacements.Images);
 
         fictive.Ecrire("Ailleurs/photo.png");
         fictive.Config.SetPlace(Emplacements.Images, fictive.Chemin("Ailleurs"));
@@ -199,6 +199,6 @@ public class TestsDossiersPartages
         fictive.Config.SetPlace(Emplacements.Emulators, fictive.Chemin(".."));
 
         Assert.DoesNotContain(fictive.Config.DossiersPartages, partage => partage.Id == Emplacements.Emulators);
-        VerifierRefus(404, () => fictive.Repertoires.Open(Emplacements.Emulators, Roles.Founder, ""));
+        VerifierRefus(404, () => fictive.Repertoires.Open(Emplacements.Emulators, IdentiteDossiers.DuRole(Roles.Founder), ""));
     }
 }

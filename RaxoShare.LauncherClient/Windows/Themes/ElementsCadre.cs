@@ -18,4 +18,10 @@ sealed record ElementsCadre(
 {
     /// <summary>Appelé quand la rubrique affichée change.</summary>
     public Action<string>? Moved { get; set; }
+
+    /// <summary>
+    /// Fourni par un cadre qui loge lui-même les boutons de la fenêtre ; reçoit faux quand ils sont masqués. Sans lui,
+    /// une bande est laissée libre au-dessus du cadre.
+    /// </summary>
+    public Action<bool>? WindowButtons { get; set; }
 }

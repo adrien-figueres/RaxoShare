@@ -285,7 +285,7 @@ async function statusPage()
 const PLACES = {
     launchbox: [
         'Fiches LaunchBox',
-        'Le dossier de LaunchBox : titres, consoles et réglages des émulateurs.',
+        'Facultatif : si vous utilisez LaunchBox, ses titres, ses images et ses réglages sont repris.',
         'M4 5.4h16v13.2H4zM4 9.4h16M8 13h4M8 15.8h7',
     ],
     emulators: [
@@ -1272,7 +1272,7 @@ async function setupPage()
     }
 
     const steps = [
-        ['Bibliothèque', 'dossiers', 'Vos jeux et émulateurs', [place('launchbox'), place('emulators')]],
+        ['Bibliothèque', 'dossiers', 'Vos jeux et émulateurs', [place('emulators'), place('launchbox')]],
         [
             'Sauvegardes',
             'backups',

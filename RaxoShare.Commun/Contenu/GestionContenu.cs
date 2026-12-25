@@ -1,7 +1,8 @@
 namespace RaxoShare.Commun;
 
 /// <summary>Dossier que le backoffice peut parcourir. Problem dit pourquoi rien ne peut y être supprimé, ou null.
-/// Share, Kind, Look, Player et Write : le partage auquel il correspond (voir AdministrationRepertoire).</summary>
+/// Share, Kind, Look, Player et Write : le partage auquel il correspond (voir AdministrationRepertoire).
+/// Rights : droits de la personne connectée dans le dossier ouvert, ou null si ce n'est pas un partage.</summary>
 public record RacineContenu(
     string Id,
     string Name,
@@ -11,7 +12,8 @@ public record RacineContenu(
     string Kind,
     string Look,
     string Player,
-    string Write
+    string Write,
+    DroitsDossier? Rights = null
 );
 
 /// <summary>Key désigne l'élément pour le masquer ou le supprimer. Parent : masqué parce que son dossier l'est.

@@ -32,26 +32,10 @@ public static class PageConnexion
 
     static string E(string texte) => WebUtility.HtmlEncode(texte);
 
-    static string? ProblemeDeBibliotheque(string launchBox, string emulateurs)
-    {
-        if (!Directory.Exists(Path.Combine(launchBox, "Data", "Platforms")))
-        {
-            return $"Aucune bibliothèque LaunchBox lisible dans {launchBox}. Choisissez son emplacement dans le backoffice, rubrique « Dossiers et fichiers partagés ».";
-        }
-
-        if (Directory.Exists(emulateurs))
-        {
-            return null;
-        }
-
-        return $"Le dossier des émulateurs est introuvable ({emulateurs}) : aucun jeu ne sera proposé.";
-    }
-
     public static void Write(
         string fichier,
         int port,
-        string launchBox,
-        string emulateurs,
+        string? problemeDeBibliotheque,
         string empreinte,
         string? codeInstallation,
         string domaine = ""
@@ -68,7 +52,7 @@ public static class PageConnexion
 
         string probleme;
 
-        if (ProblemeDeBibliotheque(launchBox, emulateurs) is { } problemeCourant)
+        if (problemeDeBibliotheque is { } problemeCourant)
         {
             probleme = $"<section class=bad><h2>Bibliothèque à vérifier</h2><p>{E(problemeCourant)}</p></section>";
         }

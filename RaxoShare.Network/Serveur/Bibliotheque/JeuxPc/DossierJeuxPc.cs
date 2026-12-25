@@ -411,7 +411,7 @@ public sealed partial class DossierJeuxPc
         )
         {
             Root = dossier.Chemin,
-            OuvertATous = dossier.OuvertATous,
+            OuvertATous = dossier.EstOuvert(relatif),
         };
     }
 

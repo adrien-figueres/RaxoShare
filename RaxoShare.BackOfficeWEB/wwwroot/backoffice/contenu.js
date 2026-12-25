@@ -6,12 +6,14 @@ const chosen = new Map(); // éléments cochés, par clé : { key, name, size, h
 let contentText = '';
 let contentShow = 'all';
 let chooseFrames = false;
+let replaceFiles = false;
 
 const TICK = 'M5 12.6l4.4 4.4L19 7.4';
 
 const EYE =
     'M2.8 12S6.2 5.8 12 5.8 21.2 12 21.2 12 17.8 18.2 12 18.2 2.8 12 2.8 12zM12 14.8a2.8 2.8 0 1 0 0-5.6 2.8 2.8 0 0 0 0 5.6z';
 
+const KEY = 'M8.4 15.6a4.4 4.4 0 1 0-4.4-4.4 4.4 4.4 0 0 0 4.4 4.4zM12.8 11.2h7.6v3.4M16.8 11.2v2.6';
 const EYE_OFF = EYE + 'M4.4 19.6 19.6 4.4';
 const SERVER_PLACES = ['launchbox', 'storage', 'captures', 'photos', 'backups'];
 
@@ -287,7 +289,7 @@ async function foldersPage(view = '')
         el('p', {
             className: 'muted',
             textContent:
-                'Tout ce qui se trouve dans ces dossiers est partagé : jeux, images, vidéos, musique, programmes, images disque ou documents. Pour retirer quelque chose, masquez-le ou supprimez-le.',
+                'Les dossiers de RaxoShare alimentent le launcher. Les dossiers partagés sont les vôtres, avec leurs droits et leurs limites. Pour retirer un élément, masquez-le ou supprimez-le.',
         }),
         locked(),
         el(
@@ -296,7 +298,6 @@ async function foldersPage(view = '')
             tab('', 'Dossiers'),
             tab('jeux', 'Tous les jeux et roms'),
             tab('emulateurs', 'Tous les émulateurs'),
-            !view && founder() && btn('Ajouter un dossier', () => shareForm(), true),
         ),
         ...content,
     ];
@@ -335,17 +336,50 @@ async function foldersView()
         (p) => SERVER_PLACES.includes(p.id) || (p.path && !shares.some((s) => s.id === p.id)),
     );
 
-    return [
+    const cards = (list) =>
         el(
             'div',
             { className: 'repertoires' },
-            shares.map((s) =>
+            list.map((s) =>
                 folderCard(
                     s,
                     places.find((p) => p.id === s.id),
                     previews(s),
                 ),
             ),
+        );
+
+    const added = shares.filter((s) => !s.library);
+
+    return [
+        el(
+            'section',
+            { className: 'groupe-dossiers' },
+            el(
+                'header',
+                {},
+                el('h2', { textContent: 'Dossiers partagés' }),
+                founder() && btn('Ajouter un dossier', () => shareForm(), true),
+            ),
+            el('p', {
+                className: 'muted',
+                textContent:
+                    'Vos dossiers, comme sur un NAS. Chacun a ses droits par rôle ou par compte, jusque dans ses sous-dossiers, et ses limites d’envoi.',
+            }),
+            added.length
+                ? cards(added)
+                : el('p', { className: 'empty', textContent: 'Aucun dossier ajouté pour l’instant.' }),
+        ),
+        el(
+            'section',
+            { className: 'groupe-dossiers' },
+            el('h2', { textContent: 'Dossiers de RaxoShare' }),
+            el('p', {
+                className: 'muted',
+                textContent:
+                    'Jeux, émulateurs, images, vidéos et notices de la bibliothèque. Le launcher en a besoin : ils ne se retirent pas, mais leur emplacement et leur accès se règlent.',
+            }),
+            cards(shares.filter((s) => s.library)),
         ),
         el(
             'section',
@@ -362,10 +396,26 @@ async function foldersView()
     ];
 }
 
-function folderCard(share, place, previews)
+/** Qui peut ouvrir ce dossier et y ajouter des fichiers, en une phrase. */
+function accessText(share)
 {
     const who = (role) => WHO.find((w) => w[0] === role)?.[1].toLowerCase();
 
+    if (share.detailed)
+    {
+        return 'Droits détaillés, par rôle et par compte.';
+    }
+
+    if (share.write)
+    {
+        return `Ouvert à : ${who(share.read)}. Ajout de fichiers : ${who(share.write)}.`;
+    }
+
+    return `Ouvert à : ${who(share.read)}. Lecture seule.`;
+}
+
+function folderCard(share, place, previews)
+{
     const target = folderLink(rootOf(share));
     const problem = place?.problem || share.problem;
 
@@ -406,14 +456,28 @@ function folderCard(share, place, previews)
                 : el('small', { textContent: count }),
             share.player &&
                 el('small', { textContent: `Émulateur : ${share.player === 'mame' ? 'MAME' : 'DOSBox'}` }),
-            el('small', {
-                textContent: `Ouvert à : ${who(share.read)}. ${share.write ? `Ajout de fichiers : ${who(share.write)}.` : 'Lecture seule.'}`,
-            }),
+            el('small', { textContent: accessText(share) }),
+            share.folders > 0 &&
+                el('small', {
+                    textContent: `Droits à part : ${plural(share.folders, 'sous-dossier', 'sous-dossiers')}.`,
+                }),
+            share.limits &&
+                limitsText(share.limits) &&
+                el('small', { textContent: `Limites : ${limitsText(share.limits)}.` }),
+            share.diskProblem && el('span', { className: 'attention', textContent: share.diskProblem }),
             el('code', { textContent: share.path }),
             el(
                 'div',
                 { className: 'actions' },
                 !problem && el('a', { className: 'btn main', href: target, textContent: 'Ouvrir' }),
+                founder() &&
+                    !share.library &&
+                    !problem &&
+                    btn(
+                        'Droits',
+                        guard(() => rightsDialog(share)),
+                    ),
+                founder() && !share.library && btn('Limites', () => limitsDialog(share)),
                 founder() && btn('Modifier', () => shareForm(share, place)),
                 founder() && (!place || !place.default) && btn('Ne plus partager', stopSharing(share, place)),
             ),
@@ -653,7 +717,10 @@ async function folderPage(root, encoded = '')
         name: folder.root.name,
     };
 
-    const canWrite = share.id && folder.root.write && atLeast(folder.root.write);
+    // Le serveur donne les droits exacts dans ce dossier, et refait le contrôle à chaque action.
+    const rights = folder.root.rights || {};
+    const canWrite = !!rights.createFiles;
+    const ownFolder = founder() && root.startsWith('share:');
 
     const items = folder.items.map((x) => ({
         ...x,
@@ -680,7 +747,7 @@ async function folderPage(root, encoded = '')
     const busy = el('div', { className: 'panel envoi', hidden: true });
 
     const bar = selectionBar(() => show());
-    const ctx = { root, share, canWrite, pc, bar };
+    const ctx = { root, share, rights, ownFolder, pc, bar };
 
     const show = () =>
     {
@@ -710,7 +777,7 @@ async function folderPage(root, encoded = '')
 
     if (canWrite)
     {
-        acceptDrops(list, (dropped) => upload(share, path, dropped, busy));
+        acceptDrops(list, (dropped) => upload(share, path, dropped, busy, replaceFiles));
     }
 
     const crumb = (name, target) => el('a', { href: folderLink(root, target), textContent: name });
@@ -726,7 +793,8 @@ async function folderPage(root, encoded = '')
                 crumb(share.name, ''),
                 parts.map((name, i) => crumb(name, parts.slice(0, i + 1).join('/'))),
             ),
-            canWrite && writeButtons(share, path, busy),
+            ownFolder && btn(path ? 'Droits de ce dossier' : 'Droits', guard(() => rightsDialog(share, path))),
+            writeButtons(share, path, busy, rights),
         ),
         busy,
         el(
@@ -738,6 +806,12 @@ async function folderPage(root, encoded = '')
                 check('Cocher les photos au clic', chooseFrames, (e) =>
                 {
                     chooseFrames = e.target.checked;
+                }),
+            canWrite &&
+                rights.editFiles &&
+                check('Remplacer les fichiers du même nom', replaceFiles, (e) =>
+                {
+                    replaceFiles = e.target.checked;
                 }),
             share.kind === 'games' && !share.player && gameButtons(pc),
         ),
@@ -819,8 +893,18 @@ function itemCard(item, ctx)
     });
 }
 
-function itemTools(item, { share, canWrite, pc })
+function itemTools(item, { share, rights, ownFolder, pc })
 {
+    const isFolder = item.type === 'folder';
+    const canRename = isFolder ? rights.editFolders : rights.editFiles;
+    const canDelete = isFolder ? rights.deleteFolders : rights.deleteFiles;
+
+    const remove = act(
+        'Supprimé.',
+        () => api(`/shares/${share.id}/item?path=${encodeURIComponent(item.path)}`, 'DELETE'),
+        `Supprimer ${item.name} ? Il sera effacé du disque du serveur.`,
+    );
+
     const open = share.id && !item.hidden;
     const visual = ['videos', 'games'].includes(share.kind) && item.type !== 'image';
 
@@ -841,7 +925,7 @@ function itemTools(item, { share, canWrite, pc })
         item.pc
             ? toolButton(ICONS.pen, `Corriger ${item.name}`, () => editGame(item.pc, pc))
             : open &&
-              canWrite &&
+              canRename &&
               toolButton(ICONS.pen, `Renommer ${item.name}`, () => renameItem(share, item)),
         open &&
             visual &&
@@ -849,7 +933,12 @@ function itemTools(item, { share, canWrite, pc })
             toolButton(ICONS.find, `Chercher un visuel pour ${item.name}`, () =>
                 findVisual(visualTarget(share, item)),
             ),
+        ownFolder &&
+            isFolder &&
+            toolButton(KEY, `Droits de ${item.name}`, guard(() => rightsDialog(share, item.path))),
         ...contentTools(item),
+        // Un fondateur a déjà la suppression avec inventaire.
+        !founder() && open && canDelete && toolButton(ICONS.bin, `Supprimer ${item.name}`, remove),
     ];
 }
 
@@ -929,14 +1018,14 @@ function filmView(items, ctx)
     );
 }
 
-function writeButtons(share, path, busy)
+function writeButtons(share, path, busy, rights)
 {
     const pick = (props, read) =>
     {
         const input = el('input', {
             type: 'file',
             ...props,
-            onchange: () => input.files.length && upload(share, path, read(input.files), busy),
+            onchange: () => input.files.length && upload(share, path, read(input.files), busy, replaceFiles),
         });
 
         input.click();
@@ -947,16 +1036,20 @@ function writeButtons(share, path, busy)
     );
 
     return [
-        btn('Nouveau dossier', () =>
-            formDialog(
-                'Nouveau dossier',
-                [['name', 'Nom', { maxLength: 150, required: true }]],
-                'Créer',
-                create,
+        rights.createFolders &&
+            btn('Nouveau dossier', () =>
+                formDialog(
+                    'Nouveau dossier',
+                    [['name', 'Nom', { maxLength: 150, required: true }]],
+                    'Créer',
+                    create,
+                ),
             ),
-        ),
-        btn('Envoyer un dossier', () => pick({ webkitdirectory: true }, pickedFolder)),
-        btn('Envoyer des fichiers', () => pick({ multiple: true }, (files) => [...files]), true),
+        rights.createFiles &&
+            rights.createFolders &&
+            btn('Envoyer un dossier', () => pick({ webkitdirectory: true }, pickedFolder)),
+        rights.createFiles &&
+            btn('Envoyer des fichiers', () => pick({ multiple: true }, (files) => [...files]), true),
     ];
 }
 

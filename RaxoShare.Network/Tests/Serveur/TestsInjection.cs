@@ -22,7 +22,7 @@ namespace RaxoShare.Network.Tests;
 /// </summary>
 public class TestsInjection
 {
-    const string MotDePasse = "un mot de passe long";
+    static readonly string MotDePasse = MotsDePasseEssai.Pour("fondateur");
 
     static readonly string[] Hostiles =
     [
@@ -269,9 +269,9 @@ public class TestsInjection
         // Un pseudo hostile reste un simple texte, avec le rôle prévu.
         var fondateur = membres.Authenticate(membres.Login(new("chef", MotDePasse, null))!.Token)!;
         const string nom = "x\",\"Role\":\"founder";
-        membres.AddUser(fondateur, new(nom, "", "mot de passe membre", Roles.Member));
+        membres.AddUser(fondateur, new(nom, "", MotsDePasseEssai.Pour("membre"), Roles.Member));
         var relus = new DepotMembres(dossier);
-        var moi = relus.Me(relus.Authenticate(relus.Login(new(nom, "mot de passe membre", null))!.Token)!);
+        var moi = relus.Me(relus.Authenticate(relus.Login(new(nom, MotsDePasseEssai.Pour("membre"), null))!.Token)!);
         Assert.Equal((nom, Roles.Member), (moi.Name, moi.Role));
         Directory.Delete(dossier, true);
     }

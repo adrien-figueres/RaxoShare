@@ -6,7 +6,7 @@ using Avalonia.Styling;
 namespace RaxoShare.LauncherClient;
 
 /// <summary>
-/// Un thème : couleurs, polices, décor animé, navigation et accueil. Les identifiants sont ceux de
+/// Un thème : couleurs, polices, décor animé, sons, navigation et accueil. Les identifiants sont ceux de
 /// RaxoShare.Commun.Themes.
 /// </summary>
 sealed class ThemeLauncher
@@ -21,6 +21,9 @@ sealed class ThemeLauncher
 
     /// <summary>Décor : zone de dessin, largeur, hauteur, secondes écoulées.</summary>
     public required Action<DrawingContext, double, double, double> Wall;
+
+    /// <summary>Sons de navigation.</summary>
+    public required SonoriteTheme Sounds;
 
     /// <summary>Millisecondes entre deux images du décor ; 0 s'il est fixe.</summary>
     public int Pace = 66;
@@ -111,6 +114,7 @@ sealed class ThemeLauncher
             Nav = TypeNavigation.Dock,
             Home = TypeAccueil.Hero,
             Wall = Decors.Raxo,
+            Sounds = SonoritesThemes.Raxo,
             FollowsGame = true,
             Plank = true,
             Bg = "#5a2740",
@@ -135,6 +139,7 @@ sealed class ThemeLauncher
             Nav = TypeNavigation.Tabs,
             Home = TypeAccueil.Flow,
             Wall = Decors.Aurora,
+            Sounds = SonoritesThemes.Aurora,
             Pace = 40,
             Bg = "#050d10",
             Deep = "#03080a",
@@ -160,6 +165,7 @@ sealed class ThemeLauncher
             Nav = TypeNavigation.Blades,
             Home = TypeAccueil.Blade,
             Wall = Decors.Blades,
+            Sounds = SonoritesThemes.Lames,
             Light = true,
             Bg = "#d9dfe0",
             Deep = "#f3f6f6",
@@ -186,6 +192,7 @@ sealed class ThemeLauncher
             Nav = TypeNavigation.Cross,
             Home = TypeAccueil.Cross,
             Wall = Decors.Wave,
+            Sounds = SonoritesThemes.Croix,
             Pace = 40,
             Bg = Decors.Tide(.5),
             Deep = Decors.Tide(.2),
@@ -209,6 +216,7 @@ sealed class ThemeLauncher
             Nav = TypeNavigation.Channels,
             Home = TypeAccueil.Channels,
             Wall = Decors.Channels,
+            Sounds = SonoritesThemes.Chaines,
             Pace = 0,
             Light = true,
             Bg = "#e9edf0",
@@ -240,6 +248,7 @@ sealed class ThemeLauncher
             Nav = TypeNavigation.Ground,
             Home = TypeAccueil.Map,
             Wall = Decors.Blocks,
+            Sounds = SonoritesThemes.Blocs,
             Light = true,
             Bg = "#7cc8ff",
             Deep = "#c9ebff",
@@ -273,6 +282,7 @@ sealed class ThemeLauncher
             Nav = TypeNavigation.Slant,
             Home = TypeAccueil.Strips,
             Wall = Decors.Speed,
+            Sounds = SonoritesThemes.Vitesse,
             Pace = 33,
             Bg = "#1250cc",
             Deep = "#072a70",
@@ -305,6 +315,7 @@ sealed class ThemeLauncher
             Nav = TypeNavigation.Pause,
             Home = TypeAccueil.Collage,
             Wall = Decors.Vice,
+            Sounds = SonoritesThemes.Vice,
             Pace = 50,
             Bg = "#3a1259",
             Deep = "#1b0733",
@@ -334,6 +345,7 @@ sealed class ThemeLauncher
             Nav = TypeNavigation.Book,
             Home = TypeAccueil.Slots,
             Wall = Decors.Parchment,
+            Sounds = SonoritesThemes.Legende,
             Pace = 0,
             Light = true,
             Bg = "#e2cf9f",
@@ -367,6 +379,7 @@ sealed class ThemeLauncher
             Nav = TypeNavigation.Side,
             Home = TypeAccueil.Shelves,
             Wall = Decors.Plain,
+            Sounds = SonoritesThemes.Clair,
             Pace = 0,
             Light = true,
             Flat = true,
@@ -395,6 +408,7 @@ sealed class ThemeLauncher
             Nav = TypeNavigation.Top,
             Home = TypeAccueil.Index,
             Wall = Decors.Plain,
+            Sounds = SonoritesThemes.Nuit,
             Pace = 0,
             Flat = true,
             Bg = "#000000",
@@ -419,6 +433,7 @@ sealed class ThemeLauncher
             Nav = TypeNavigation.Keys,
             Home = TypeAccueil.Table,
             Wall = Decors.Terminal,
+            Sounds = SonoritesThemes.Terminal,
             Pace = 0,
             Flat = true,
             Line = true,

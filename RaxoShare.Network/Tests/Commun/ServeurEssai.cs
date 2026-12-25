@@ -11,7 +11,7 @@ namespace RaxoShare.Network.Tests;
 public sealed class ServeurEssai : IAsyncLifetime
 {
     public const string User = "adrien";
-    public const string Password = "un mot de passe long";
+    public static readonly string Password = MotsDePasseEssai.Pour("fondateur");
 
     public readonly string Dir = Directory.CreateTempSubdirectory("raxoshare-").FullName;
     public readonly Uri Address = new($"https://localhost:{PortLibre()}/");

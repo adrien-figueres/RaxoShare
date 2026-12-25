@@ -6,7 +6,7 @@ using RaxoShare.Commun;
 namespace RaxoShare.Network.Client;
 
 /// <summary>Installe, lance et supprime les jeux sur cette machine, une tâche à la fois.</summary>
-public sealed class GestionnaireJeux : IDisposable
+public sealed partial class GestionnaireJeux : IDisposable
 {
     const string SuffixePartiel = ".raxopart";
 
@@ -21,6 +21,9 @@ public sealed class GestionnaireJeux : IDisposable
         public Dictionary<string, string> GamePlaces { get; set; } = [];
         public Dictionary<string, string> EmulatorPlaces { get; set; } = [];
         public Dictionary<string, string> CachePlaces { get; set; } = [];
+
+        // Jeux lancés depuis le dossier des émulateurs de ce PC : leurs fichiers ne sont jamais effacés.
+        public HashSet<string> InPlace { get; set; } = [];
     }
 
     sealed class Job(string idJeu, string titre, string genre)
@@ -378,6 +381,22 @@ public sealed class GestionnaireJeux : IDisposable
     {
         var jeu = await _serveur.GameAsync(tache.GameId, annulation);
         tache.Title = jeu.Game.Title;
+
+        if (IsInPlace(tache.GameId))
+        {
+            if (EstSurPlace(jeu, PlaceDuJeu(tache.GameId)!))
+            {
+                return;
+            }
+
+            // Fichiers effacés ou changés depuis : le jeu est copié à part, comme les autres.
+            Oublier(tache.GameId);
+
+            lock (_verrou)
+            {
+                DefinirPlace(_etat.GamePlaces, tache.GameId, _repertoires.Custom(RepertoiresLocaux.Games));
+            }
+        }
 
         if (jeu.Launch is { EmulatorId: not "" } lancement)
         {
@@ -742,6 +761,11 @@ public sealed class GestionnaireJeux : IDisposable
         HashSet<string> partages;
         var place = PlaceDuJeu(tache.GameId);
 
+        if (IsInPlace(tache.GameId))
+        {
+            throw new IOException($"Ce jeu est l'original, rangé dans « {place} ». Supprimez son fichier pour le retirer.");
+        }
+
         lock (_verrou)
         {
             if (!_etat.Games.TryGetValue(tache.GameId, out jeu!))
@@ -847,7 +871,8 @@ public sealed class GestionnaireJeux : IDisposable
             return new(fichier) { WorkingDirectory = Path.GetDirectoryName(fichier), UseShellExecute = false };
         }
 
-        VerifierPlace(PlaceEmulateur(lancement.EmulatorId));
+        var placeEmulateur = PlaceEmulateurDuJeu(id, lancement);
+        VerifierPlace(placeEmulateur);
 
         if (lancement.AutoExtract && fichier.EndsWith(".zip", StringComparison.OrdinalIgnoreCase))
         {
@@ -886,7 +911,7 @@ public sealed class GestionnaireJeux : IDisposable
                 ?? throw new InvalidDataException("L'archive du jeu est vide.");
         }
 
-        var executable = CheminLocal(PlaceEmulateur(lancement.EmulatorId), lancement.Exe);
+        var executable = CheminLocal(placeEmulateur, lancement.Exe);
 
         if (!File.Exists(executable))
         {

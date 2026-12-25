@@ -4,7 +4,10 @@ using RaxoShare.Commun;
 
 namespace RaxoShare.Network.Serveur;
 
-/// <summary>Lit les données LaunchBox (lecture seule) et décrit les jeux des dossiers partagés.</summary>
+/// <summary>
+/// Décrit les jeux et les émulateurs trouvés dans les dossiers. Les fiches LaunchBox sont lues s'il y en a, jamais
+/// modifiées.
+/// </summary>
 public sealed partial class Bibliotheque(
     ConfigurationServeur config,
     ILogger<Bibliotheque> journal,
@@ -84,6 +87,7 @@ public sealed partial class Bibliotheque(
     readonly Lock _verrou = new();
     Snapshot? _instantane;
     string _horodatage = "";
+    string _datesDesRoms = "";
     DateTime _construit;
     Task? _actualisation;
 
@@ -125,11 +129,13 @@ public sealed partial class Bibliotheque(
         lock (_verrou)
         {
             var horodatage = Horodatage();
+            var datesDesRoms = DatesDesRoms();
 
             if (_instantane is not null && horodatage == _horodatage)
             {
-                if (DateTime.UtcNow - _construit >= Fraicheur)
+                if (DateTime.UtcNow - _construit >= Fraicheur || datesDesRoms != _datesDesRoms)
                 {
+                    _datesDesRoms = datesDesRoms;
                     LancerActualisation(_instantane, horodatage);
                 }
 
@@ -152,6 +158,7 @@ public sealed partial class Bibliotheque(
             NoterConstruction(_instantane, chrono.ElapsedMilliseconds);
 
             _horodatage = horodatage;
+            _datesDesRoms = datesDesRoms;
             _construit = DateTime.UtcNow;
             return _instantane;
         }
@@ -288,7 +295,7 @@ public sealed partial class Bibliotheque(
         catch (Exception erreur)
             when (erreur is RefusException or IOException or UnauthorizedAccessException or System.Xml.XmlException)
         {
-            return null; // aucune fiche LaunchBox : il n'y a pas non plus de jeu à masquer
+            return null; // bibliothèque illisible : il n'y a pas non plus de jeu à masquer
         }
     }
 
@@ -328,22 +335,15 @@ public sealed partial class Bibliotheque(
     /// <summary>Change dès que le catalogue doit être reconstruit.</summary>
     string Horodatage()
     {
-        var dossierConsoles = Path.Combine(Donnees, "Platforms");
-
-        if (!Directory.Exists(dossierConsoles))
+        if (config.ProblemeDeBibliotheque() is { } probleme)
         {
-            throw new RefusException(
-                "La bibliothèque LaunchBox est introuvable. Un administrateur peut choisir son emplacement dans le backoffice.",
-                503
-            );
+            throw new RefusException(probleme, 503);
         }
 
         dossierCourant?.Get(); // relance le parcours s'il date
         telecharges?.Installed(); // relit les fiches si le dossier des émulateurs a changé
 
-        var datesDesFiches = Directory
-            .EnumerateFiles(dossierConsoles, "*.xml")
-            .Order()
+        var datesDesFiches = FichesDesConsoles()
             .Append(Path.Combine(Donnees, "Emulators.xml"))
             .Select(fiche => $"{Path.GetFileName(fiche)}:{File.GetLastWriteTimeUtc(fiche).Ticks}");
 
@@ -359,9 +359,23 @@ public sealed partial class Bibliotheque(
             .Concat(config.Current.Hidden)
             .Concat(Emplacements.Content.Select(config.Place))
             .Concat(config.DossiersDeJeux().Select(dossier => dossier.ToString()))
+            .Append(config.DossierDesEmulateurs().ToString())
             .Concat(datesDesFiches);
 
         return string.Join('|', elements);
+    }
+
+    /// <summary>Fiches LaunchBox, une par console. Vide sans LaunchBox.</summary>
+    List<string> FichesDesConsoles()
+    {
+        var dossier = Path.Combine(Donnees, "Platforms");
+
+        if (!Directory.Exists(dossier))
+        {
+            return [];
+        }
+
+        return Directory.EnumerateFiles(dossier, "*.xml").Order().ToList();
     }
 
     static string? Texte(XElement element, string nom) =>
@@ -527,6 +541,17 @@ public sealed partial class Bibliotheque(
             roms = Array.FindIndex(parties, partie => partie.Equals("Roms", StringComparison.OrdinalIgnoreCase));
         }
 
+        // « Roms/Wii/jeu.iso » : « Wii » est le dossier de la console, pas celui du jeu.
+        if (
+            parties[0] != NomJeux
+            && roms >= 0
+            && roms + 2 < parties.Length
+            && ConsolesConnues.Trouver(parties[roms + 1]) is not null
+        )
+        {
+            roms++;
+        }
+
         // Jeu rangé dans son propre sous-dossier : tout le sous-dossier.
         if (roms >= 0 && roms + 2 < parties.Length)
         {
@@ -543,6 +568,12 @@ public sealed partial class Bibliotheque(
             ];
         }
 
+        return FichiersVoisins(principal);
+    }
+
+    /// <summary>Un jeu rangé parmi d'autres : les fichiers du même nom, et ceux que cite un .cue ou un .m3u.</summary>
+    static List<FileInfo> FichiersVoisins(FileInfo principal)
+    {
         var fichiers = new Dictionary<string, FileInfo>(StringComparer.OrdinalIgnoreCase)
         {
             [principal.FullName] = principal,
@@ -564,27 +595,9 @@ public sealed partial class Bibliotheque(
                 .ToList()
         )
         {
-            var texte = File.ReadAllText(fichierCourant.FullName);
-            IEnumerable<string> references;
-
-            if (fichierCourant.Extension.Equals(".cue", StringComparison.OrdinalIgnoreCase))
+            foreach (var reference in ChercheurRoms.LireReferences(fichierCourant))
             {
-                references = CueFile().Matches(texte).Select(correspondance => correspondance.Groups[1].Value);
-            }
-            else
-            {
-                references = texte
-                    .Split('\n')
-                    .Select(ligne => ligne.Trim())
-                    .Where(ligne => ligne.Length > 0 && ligne[0] != '#');
-            }
-
-            foreach (var reference in references)
-            {
-                // Seulement le nom de fichier : pas de sortie du dossier possible par « .. ».
-                var fichierVoulu = new FileInfo(
-                    Path.Combine(fichierCourant.DirectoryName!, Path.GetFileName(reference.Replace('\\', '/')))
-                );
+                var fichierVoulu = new FileInfo(Path.Combine(fichierCourant.DirectoryName!, reference));
 
                 if (fichierVoulu.Exists)
                 {
@@ -691,9 +704,6 @@ public sealed partial class Bibliotheque(
             .Select(image => image.Chemin)
             .ToList();
     }
-
-    [GeneratedRegex("FILE\\s+\"([^\"]+)\"", RegexOptions.IgnoreCase)]
-    private static partial Regex CueFile();
 
     [GeneratedRegex(@"[\\/:*?""<>|']")]
     private static partial Regex BadChars();
