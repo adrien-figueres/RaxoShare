@@ -4,8 +4,10 @@ using Avalonia.Animation.Easings;
 using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Controls.Shapes;
+using Avalonia.Input;
 using Avalonia.Layout;
 using Avalonia.Media;
+using Avalonia.Platform.Storage;
 using static RaxoShare.Setup.Interface.Elements;
 using Path = Avalonia.Controls.Shapes.Path;
 
@@ -16,6 +18,13 @@ public abstract class FenetreParcours : Window
 {
     /// <summary>Étape dont le bouton lance l'installation.</summary>
     protected const string NomInstallation = "Installation";
+
+    const double ArrondiFenetre = 30;
+
+    const string TraitReduire = "M1 7H13";
+    const string TraitAgrandir = "M2 2H12V12H2Z";
+    const string TraitRestaurer = "M1 5H9V13H1ZM5 5V1H13V9H9";
+    const string TraitFermer = "M1 1 13 13M13 1 1 13";
 
     readonly List<EtapeParcours> _etapes = [];
     readonly StackPanel _rail = new();
@@ -47,6 +56,9 @@ public abstract class FenetreParcours : Window
         Margin = new(18, 0),
     };
 
+    readonly Border _cadre;
+    readonly Button _agrandir;
+
     int _position;
 
     bool _occupe;
@@ -68,8 +80,8 @@ public abstract class FenetreParcours : Window
     protected FenetreParcours(string titre, string sousTitre)
     {
         Title = titre;
-        Width = 1060;
-        Height = 720;
+        Width = LargeurFenetre;
+        Height = HauteurFenetre;
         CanResize = false;
         WindowStartupLocation = WindowStartupLocation.CenterScreen;
         FontFamily = Corps;
@@ -81,29 +93,12 @@ public abstract class FenetreParcours : Window
         // Colonne de gauche : logo et parcours
         var logo = new StackPanel
         {
-            Orientation = Orientation.Horizontal,
-            Spacing = 13,
+            Spacing = 2,
             Margin = new(0, 0, 0, 34),
             Children =
             {
-                new Path
-                {
-                    Data = Geometry.Parse(
-                        "M18 50V14h16a12 12 0 0 1 4 23l9 13H36l-8-12v12zM36 26a4 4 0 1 0-8 0 4 4 0 1 0 8 0z"
-                    ),
-                    Fill = Accent,
-                    Stroke = Accent,
-                    StrokeThickness = 1.6,
-                    StrokeJoin = PenLineJoin.Round,
-                    Width = 30,
-                    Height = 38,
-                    Stretch = Stretch.Uniform,
-                },
-                new StackPanel
-                {
-                    VerticalAlignment = VerticalAlignment.Center,
-                    Children = { TitrePrincipal("RaxoShare", 25), Texte(sousTitre, 14, Attenue) },
-                },
+                Marque(),
+                Texte(sousTitre, 14, Attenue),
             },
         };
 
@@ -123,55 +118,43 @@ public abstract class FenetreParcours : Window
         DockPanel.SetDock(_suivant, Dock.Right);
         DockPanel.SetDock(_retour, Dock.Left);
 
-        var fermer = new Button
+        // Boutons de la fenêtre, en haut à droite
+        var reduire = BoutonFenetre("Réduire", TraitReduire);
+        reduire.Click += (_, _) => WindowState = WindowState.Minimized;
+
+        _agrandir = BoutonFenetre("Agrandir", TraitAgrandir);
+        _agrandir.Click += (_, _) => BasculerAgrandissement();
+
+        var fermer = BoutonFenetre("Fermer", TraitFermer);
+        fermer.Click += (_, _) => Close();
+
+        var boutonsFenetre = new StackPanel
         {
-            Classes = { "fermer" },
-            Content = new Path
-            {
-                Data = Geometry.Parse("M1 1 13 13M13 1 1 13"),
-                Stroke = Encre,
-                StrokeThickness = 2.4,
-                StrokeLineCap = PenLineCap.Round,
-                Width = 14,
-                Height = 14,
-            },
+            Orientation = Orientation.Horizontal,
+            Spacing = 4,
             HorizontalAlignment = HorizontalAlignment.Right,
             VerticalAlignment = VerticalAlignment.Top,
             Margin = new(18),
+            Children = { reduire, _agrandir, fermer },
         };
 
-        AutomationProperties.SetName(fermer, "Fermer");
-        fermer.Click += (_, _) => Close();
         DockPanel.SetDock(pied, Dock.Bottom);
         DockPanel.SetDock(gauche, Dock.Left);
         var droite = new DockPanel { Children = { pied, _page } };
         var corps = new DockPanel { Children = { gauche, droite } };
 
-        // La fenêtre n'a pas de barre de titre : on la déplace par son fond.
-        var poignee = new Border { Background = Brushes.Transparent };
-
-        poignee.PointerPressed += (_, evenement) =>
+        // La fenêtre n'a pas de barre de titre : on la déplace par son fond, page et colonne comprises.
+        // Les boutons et les champs gardent leurs clics : ils les marquent comme traités.
+        _cadre = new Border
         {
-            if (evenement.GetCurrentPoint(this).Properties.IsLeftButtonPressed)
-            {
-                BeginMoveDrag(evenement);
-            }
-        };
-
-        gauche.PointerPressed += (_, evenement) =>
-        {
-            if (evenement.GetCurrentPoint(this).Properties.IsLeftButtonPressed)
-            {
-                BeginMoveDrag(evenement);
-            }
-        };
-
-        Content = new Border
-        {
-            CornerRadius = new(30),
+            Background = Brushes.Transparent,
+            CornerRadius = new(ArrondiFenetre),
             ClipToBounds = true,
-            Child = new Panel { Children = { Lueurs(), poignee, corps, fermer } },
+            Child = new Panel { Children = { Lueurs(), corps, boutonsFenetre } },
         };
+
+        _cadre.PointerPressed += DeplacerParLeFond;
+        Content = _cadre;
 
         Closing += (_, evenement) =>
         {
@@ -189,6 +172,95 @@ public abstract class FenetreParcours : Window
     {
         _etapes.AddRange(etapes);
         Go(0);
+    }
+
+    // ---------- fenêtre ----------
+    static Button BoutonFenetre(string nom, string trait)
+    {
+        var bouton = new Button
+        {
+            Classes = { "fenetre" },
+            Content = new Path
+            {
+                Data = Geometry.Parse(trait),
+                Stroke = Encre,
+                StrokeThickness = 2.4,
+                StrokeLineCap = PenLineCap.Round,
+                StrokeJoin = PenLineJoin.Round,
+                Width = 14,
+                Height = 14,
+            },
+        };
+
+        AutomationProperties.SetName(bouton, nom);
+        return bouton;
+    }
+
+    void DeplacerParLeFond(object? emetteur, PointerPressedEventArgs evenement)
+    {
+        if (!evenement.GetCurrentPoint(this).Properties.IsLeftButtonPressed)
+        {
+            return;
+        }
+
+        if (evenement.ClickCount == 2)
+        {
+            BasculerAgrandissement();
+            return;
+        }
+
+        BeginMoveDrag(evenement);
+    }
+
+    void BasculerAgrandissement()
+    {
+        if (WindowState == WindowState.Maximized)
+        {
+            WindowState = WindowState.Normal;
+        }
+        else
+        {
+            WindowState = WindowState.Maximized;
+        }
+    }
+
+    protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs changement)
+    {
+        base.OnPropertyChanged(changement);
+
+        if (changement.Property == WindowStateProperty)
+        {
+            AdapterAgrandissement();
+        }
+    }
+
+    /// <summary>Agrandie, la fenêtre perd ses coins ronds et son bouton propose de la restaurer.</summary>
+    void AdapterAgrandissement()
+    {
+        string nom;
+        string trait;
+        double arrondi;
+
+        if (WindowState == WindowState.Maximized)
+        {
+            nom = "Restaurer";
+            trait = TraitRestaurer;
+            arrondi = 0;
+        }
+        else
+        {
+            nom = "Agrandir";
+            trait = TraitAgrandir;
+            arrondi = ArrondiFenetre;
+        }
+
+        _cadre.CornerRadius = new(arrondi);
+        AutomationProperties.SetName(_agrandir, nom);
+
+        if (_agrandir.Content is Path dessin)
+        {
+            dessin.Data = Geometry.Parse(trait);
+        }
     }
 
     protected virtual string MessageErreur(Exception erreur)
@@ -223,6 +295,54 @@ public abstract class FenetreParcours : Window
         libelle.VerticalAlignment = VerticalAlignment.Center;
         DockPanel.SetDock(interrupteur, Dock.Right);
         return new DockPanel { Children = { interrupteur, libelle } };
+    }
+
+    /// <summary>Chemin d'un dossier, à saisir ou à désigner avec « Parcourir », vérifié à chaque changement.</summary>
+    /// <param name="completer">Retouche facultative du dossier désigné avec « Parcourir ».</param>
+    protected Control ChampDossier(
+        string libelle,
+        string valeur,
+        Action<string> definir,
+        Func<string?> probleme,
+        string correct,
+        Func<string, string>? completer = null
+    )
+    {
+        var (ligne, afficher) = Verifier();
+
+        void Update()
+        {
+            afficher(probleme(), correct);
+            Actualiser();
+        }
+
+        var saisie = Saisie(libelle, valeur, valeurCourante =>
+        {
+            definir(valeurCourante.Trim().Trim('"'));
+            Update();
+        });
+
+        var parcourir = new Button { Content = "Parcourir", Margin = new(12, 0, 0, 0) };
+        AutomationProperties.SetName(parcourir, "Parcourir : " + libelle);
+
+        parcourir.Click += async (_, _) =>
+        {
+            var choisis = await StorageProvider.OpenFolderPickerAsync(new() { Title = libelle });
+
+            if (choisis.Count > 0 && choisis[0].TryGetLocalPath() is { } chemin)
+            {
+                if (completer is not null)
+                {
+                    chemin = completer(chemin);
+                }
+
+                saisie.Text = chemin;
+            }
+        };
+
+        DockPanel.SetDock(parcourir, Dock.Right);
+        Update();
+        return Colonne(8, Texte(libelle, 15, Attenue, true), new DockPanel { Children = { parcourir, saisie } }, ligne);
     }
 
     // ---------- parcours ----------

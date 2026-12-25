@@ -1,7 +1,7 @@
 name: raxoshare
 services:
   serveur:
-    image: raxoshare:1.000.02
+    image: raxoshare:1.000.03
     build: .
     container_name: raxoshare
     restart: unless-stopped

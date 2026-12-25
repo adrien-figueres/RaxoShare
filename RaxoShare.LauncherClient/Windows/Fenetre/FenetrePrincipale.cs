@@ -361,8 +361,10 @@ sealed class FenetrePrincipale : Window
             return; // l'animation de démarrage se termine d'abord
         }
 
+        double? chargement = _bureau?.LoadingShown;
+
         _bureau?.Close();
-        _bureau = new(this, _session, debut);
+        _bureau = new(this, _session, debut, chargement);
         Content = _bureau;
     }
 

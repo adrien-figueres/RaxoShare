@@ -43,7 +43,13 @@ sealed class FenetreAssistantLauncher : FenetreParcours
         Demarrer(
             [
                 new("Bienvenue", "Avant de commencer", Accueil, () => !_installateur.PlusRecentInstalle),
-                new("Options", "Démarrage et raccourci", Options, () => true),
+                new(
+                    "Options",
+                    "Dossier, démarrage, raccourci",
+                    Options,
+                    () => DossierInstallation.Probleme(_installateur.Dossier) is null,
+                    VerifierDossierAsync
+                ),
                 new(NomInstallation, "Vérifier et installer", Resume, () => true),
                 new("Terminé", "Ouvrir le launcher", PageTerminee, () => true),
             ]
@@ -106,6 +112,24 @@ sealed class FenetreAssistantLauncher : FenetreParcours
             "Relancez cet installateur pour changer d'avis.",
             Carte(
                 Colonne(
+                    12,
+                    ChampDossier(
+                        "Dossier d'installation",
+                        _installateur.Dossier,
+                        dossier => _installateur.Dossier = dossier,
+                        () => DossierInstallation.Probleme(_installateur.Dossier),
+                        "Chemin correct.",
+                        DossierInstallation.Completer
+                    ),
+                    Texte(
+                        "Seul le launcher va ici. Le dossier des jeux se choisit ensuite, à son premier démarrage.",
+                        15,
+                        Attenue
+                    )
+                )
+            ),
+            Carte(
+                Colonne(
                     8,
                     Interrupteur(
                         "Démarrer avec Windows",
@@ -132,6 +156,12 @@ sealed class FenetreAssistantLauncher : FenetreParcours
             )
         );
 
+    Task<string?> VerifierDossierAsync()
+    {
+        string dossier = _installateur.Dossier;
+        return Task.Run(() => DossierInstallation.ProblemeEcriture(dossier));
+    }
+
     Control Resume()
     {
         string titre;
@@ -152,7 +182,7 @@ sealed class FenetreAssistantLauncher : FenetreParcours
                 Colonne(
                     15,
                     RangeeResume("Version", _installateur.VersionAffichee),
-                    RangeeResume("Dossier", InstallateurLauncher.Dossier),
+                    RangeeResume("Dossier", _installateur.Dossier),
                     RangeeResume("Avec Windows", OuiOuNon(_installateur.DemarrerAvecWindows)),
                     RangeeResume("Sur le bureau", OuiOuNon(_installateur.RaccourciBureau))
                 )
@@ -229,7 +259,7 @@ sealed class FenetreAssistantLauncher : FenetreParcours
 
     protected override void Terminer()
     {
-        InstallateurLauncher.OuvrirLauncher();
+        _installateur.OuvrirLauncher();
         Close();
     }
 }

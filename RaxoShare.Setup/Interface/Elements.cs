@@ -23,6 +23,13 @@ public static class Elements
     public static readonly FontFamily Titrage = new("avares://RaxoShare.Setup.Interface/Assets#Fredoka");
     public static readonly FontFamily Corps = new("avares://RaxoShare.Setup.Interface/Assets#Nunito");
 
+    /// <summary>Taille de la fenêtre à l'ouverture : les lueurs sont dessinées pour elle.</summary>
+    public const double LargeurFenetre = 1060;
+    public const double HauteurFenetre = 720;
+
+    // Au-delà, sur une fenêtre agrandie, les lignes seraient trop longues à lire.
+    const double LargeurPageMaximale = 900;
+
     public const string Coche = "M5 12.6 10 17.4 19 7.4";
 
     public static IBrush Hex(string couleur) => new SolidColorBrush(Color.Parse(couleur)).ToImmutable();
@@ -47,6 +54,31 @@ public static class Elements
             FontWeight = FontWeight.SemiBold,
             TextWrapping = TextWrapping.Wrap,
         };
+
+    /// <summary>Nom RaxoShare dont le premier R est le symbole de couleur.</summary>
+    public static Control Marque()
+    {
+        var symbole = new Path
+        {
+            Data = Geometry.Parse("M18 50V14h16a12 12 0 0 1 4 23l9 13H36l-8-12v12zM36 26a4 4 0 1 0-8 0 4 4 0 1 0 8 0z"),
+            Fill = Accent,
+            Stroke = Accent,
+            StrokeThickness = 1.6,
+            StrokeJoin = PenLineJoin.Round,
+            Width = 24,
+            Height = 29,
+            Stretch = Stretch.Uniform,
+            VerticalAlignment = VerticalAlignment.Bottom,
+            Margin = new(0, 0, 0, 9), // pose le symbole sur la ligne du texte
+        };
+
+        return new StackPanel
+        {
+            Orientation = Orientation.Horizontal,
+            Spacing = 2,
+            Children = { symbole, TitrePrincipal("axoShare", 34) },
+        };
+    }
 
     public static StackPanel Colonne(double ecart, params Control?[] elements)
     {
@@ -87,7 +119,8 @@ public static class Elements
             Padding = new(26, 22),
         };
 
-    public static Panel Lueurs()
+    /// <summary>Fond de la fenêtre, étiré avec elle quand elle est agrandie.</summary>
+    public static Control Lueurs()
     {
         static Border Lumiere(string couleur, double taille, Thickness marge) =>
             new()
@@ -103,8 +136,10 @@ public static class Elements
                 },
             };
 
-        return new Panel
+        var fond = new Panel
         {
+            Width = LargeurFenetre,
+            Height = HauteurFenetre,
             Background = new LinearGradientBrush
             {
                 StartPoint = new(0, 0, RelativeUnit.Relative),
@@ -118,6 +153,8 @@ public static class Elements
                 Lumiere("5a3f96", 720, new(140, 380, 0, 0)),
             },
         };
+
+        return new Viewbox { Stretch = Stretch.Fill, Child = fond };
     }
 
     public static Control Page(string titre, string introduction, params Control?[] elements)
@@ -127,6 +164,7 @@ public static class Elements
             [Colonne(10, TitrePrincipal(titre, 42), Texte(introduction, 17, Attenue)), .. elements]
         );
 
+        corps.MaxWidth = LargeurPageMaximale;
         return new ScrollViewer { Content = corps, Padding = new(56, 54, 56, 20) };
     }
 

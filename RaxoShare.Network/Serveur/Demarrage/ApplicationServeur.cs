@@ -162,6 +162,7 @@ public static class ApplicationServeur
         constructeur.Services.AddHostedService(services => services.GetRequiredService<ServiceMisesAJour>());
         constructeur.Services.AddHostedService(services => services.GetRequiredService<ServiceDomaine>());
         constructeur.Services.AddHostedService(services => services.GetRequiredService<ServiceSauvegardes>());
+        constructeur.Services.AddHostedService<PreparationBibliotheque>();
         constructeur.Services.AddWindowsService(options => options.ServiceName = "RaxoShareServer"); // sans effet hors d'un service Windows
 
         constructeur.Services.AddRateLimiter(options =>

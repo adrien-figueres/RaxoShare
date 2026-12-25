@@ -341,8 +341,26 @@ sealed class EcranConnexion : UserControl
             BoutonLarge("Créer un compte", DemanderInscription),
             boutonInvite,
             noteInvite,
-            BoutonLarge("Changer de serveur", DemanderServeur)
+            BoutonLarge("Changer de serveur", DemanderServeur),
+            new EtatServeur(NomDuServeur(), InterrogerServeurAsync)
         );
+    }
+
+    /// <summary>Nom choisi dans le backoffice, ou adresse du serveur s'il n'en a pas.</summary>
+    string NomDuServeur()
+    {
+        if (string.IsNullOrWhiteSpace(_infos!.Name))
+        {
+            return new Uri(_reglages.Server).Host;
+        }
+
+        return _infos.Name;
+    }
+
+    async Task InterrogerServeurAsync(CancellationToken annulation)
+    {
+        using var serveur = Ouvrir();
+        await serveur.InfoAsync(annulation);
     }
 
     async Task Entrer(Func<ConnexionServeur, Task<ReponseConnexion>> ouvrir)

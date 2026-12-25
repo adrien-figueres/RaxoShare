@@ -12,6 +12,10 @@
     <!-- Choix : ligne de commande (AUTOSTART=0), sinon installation précédente, sinon démarrage avec Windows et pas d'icône sur le bureau. -->
     <Property Id="OLDAUTOSTART"><RegistrySearch Root="HKCU" Key="Software\RaxoShare\Launcher" Name="Autostart" Type="raw" /></Property>
     <Property Id="OLDDESKTOP"><RegistrySearch Root="HKCU" Key="Software\RaxoShare\Launcher" Name="Desktop" Type="raw" /></Property>
+    <!-- Dossier d'installation : ligne de commande (APPDIR="D:\RaxoShare"), sinon celui de l'installation précédente. Les mises à jour y restent. -->
+    <Property Id="OLDAPPDIR"><RegistrySearch Root="HKCU" Key="Software\RaxoShare\Launcher" Name="InstallDir" Type="raw" /></Property>
+    <Property Id="APPDIR" Secure="yes" />
+    <SetProperty Action="ReprendreDossier" Id="APPDIR" Value="[OLDAPPDIR]" After="AppSearch" Sequence="first" Condition="NOT APPDIR AND OLDAPPDIR" />
     <Property Id="AUTOSTART" Secure="yes" />
     <Property Id="DESKTOP" Secure="yes" />
     <Property Id="RELAUNCH" Secure="yes" />
@@ -44,6 +48,7 @@
       <Component Directory="APPDIR">
         <File Id="LauncherExe" Source="$(Publie)\RaxoShare.exe" />
         <Shortcut Id="Menu" Directory="ProgramMenuFolder" Name="RaxoShare" Icon="Raxo.ico" />
+        <RegistryValue Root="HKCU" Key="Software\RaxoShare\Launcher" Name="InstallDir" Type="string" Value="[APPDIR]" />
         <!-- Nom et icône des notifications, écrits par le launcher (NotificationsWindows.cs). -->
         <RemoveRegistryKey Root="HKCU" Key="Software\Classes\AppUserModelId\RaxoShare.Launcher" Action="removeOnUninstall" />
       </Component>

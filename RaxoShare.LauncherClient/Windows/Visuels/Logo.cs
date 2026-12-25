@@ -13,8 +13,6 @@ sealed class Logo : Control
     static readonly StreamGeometry Boucle = StreamGeometry.Parse("M28 14h6a12 12 0 0 1 0 24h-6z");
     static readonly StreamGeometry Jambe = StreamGeometry.Parse("M28 38 38 37 47 50H36z");
 
-    readonly Typeface Face = new(Ui.Display, FontStyle.Normal, ThemeLauncher.Current.TitleWeight);
-
     // Un contour de la même couleur arrondit les angles.
     readonly IPen Arrondi = new Pen(Ui.Acc, 2.4, null, PenLineCap.Round, PenLineJoin.Round).ToImmutable();
     readonly Stopwatch _horloge = new();
@@ -58,24 +56,20 @@ sealed class Logo : Control
     public override void Render(DrawingContext c)
     {
         var temps = _horloge.IsRunning && _termine?.Task.IsCompleted != true ? _horloge.Elapsed.TotalSeconds : 99;
-        const double echelle = 2.6;
+        const double echelleSeul = 2.9;
+        double tailleTexte = 108 * ThemeLauncher.Current.TitleScale;
+        FormattedText nom = SymboleRaxo.Ecrire(SymboleRaxo.SuiteDuNom, tailleTexte);
 
-        var nom = new FormattedText(
-            "RaxoShare",
-            System.Globalization.CultureInfo.InvariantCulture,
-            FlowDirection.LeftToRight,
-            Face,
-            84 * ThemeLauncher.Current.TitleScale,
-            Ui.Ink
-        );
-
-        // Le symbole apparaît seul au centre, puis se décale pour laisser place au nom.
+        // Le symbole apparaît seul au centre, puis devient la première lettre du nom.
         var ouvrir = Adoucir(temps, 1.25, .7);
+        double echelleLettre = SymboleRaxo.HauteurPour(tailleTexte) / SymboleRaxo.Hauteur;
+        double echelle = echelleSeul + (echelleLettre - echelleSeul) * ouvrir;
         double largeurRepere = 30 * echelle;
-        double ecart = 26;
+        double ecart = tailleTexte * .05;
         double total = largeurRepere + (ecart + nom.Width) * ouvrir;
         double x = (Bounds.Width - total) / 2;
         double y = Bounds.Height / 2 - 32 * echelle;
+        double ligneDeBase = y + 51 * echelle;
 
         using (c.PushTransform(Matrix.CreateScale(echelle, echelle) * Matrix.CreateTranslation(x - 17 * echelle, y)))
         {
@@ -130,7 +124,7 @@ sealed class Logo : Control
         {
             using (c.PushClip(new Rect(x + largeurRepere + ecart - 4, 0, (nom.Width + 8) * ouvrir, Bounds.Height)))
             {
-                c.DrawText(nom, new Point(x + largeurRepere + ecart, Bounds.Height / 2 - nom.Height / 2 + 2));
+                c.DrawText(nom, new Point(x + largeurRepere + ecart, ligneDeBase - nom.Baseline));
             }
         }
     }

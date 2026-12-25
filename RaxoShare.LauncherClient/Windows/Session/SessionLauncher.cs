@@ -2,6 +2,7 @@ using Avalonia.Media.Imaging;
 using Avalonia.Threading;
 using RaxoShare.Commun;
 using RaxoShare.Network.Client;
+using RaxoShare.Network.Client.ImportRomStation;
 
 namespace RaxoShare.LauncherClient;
 
@@ -17,6 +18,8 @@ public sealed class SessionLauncher : IDisposable
     FonctionsWindows.CaptureKey? _toucheCapture;
     int _tic;
     bool _chargement;
+    bool _premiereLectureFinie;
+    bool _vitrineDemandee;
 
     public ReglagesLauncher Settings { get; private set; }
     public ConnexionServeur Server { get; }
@@ -32,6 +35,12 @@ public sealed class SessionLauncher : IDisposable
     /// </summary>
     public static GestionnaireBibliotheques Libraries { get; } =
         new(Path.Combine(Program.DataDir, "bibliotheques.dat"), Path.Combine(Program.DataDir, "bibliotheques"));
+
+    /// <summary>
+    /// Import des jeux RomStation de ce PC, ou null s'il n'a pas les scripts d'import. Commun à toutes les sessions : un
+    /// rangement continue après un changement d'utilisateur.
+    /// </summary>
+    public static AtelierImport? ImportRomStation { get; } = AtelierImport.Trouver();
 
     public InfosServeur? Info { get; private set; }
     public ProfilConnecte? Me { get; private set; }
@@ -133,15 +142,16 @@ public sealed class SessionLauncher : IDisposable
                     continue;
                 }
 
-                if (
-                    await Server.VitrineAsync(Vitrine?.Version, _arret.Token) is not { } vitrine
-                    || _arret.IsCancellationRequested
-                )
+                var vitrine = await Server.VitrineAsync(Vitrine?.Version, _arret.Token);
+
+                if (vitrine is null || _arret.IsCancellationRequested)
                 {
+                    _vitrineDemandee = true;
                     continue;
                 }
 
                 Vitrine = vitrine;
+                _vitrineDemandee = true;
                 Changed?.Invoke();
             }
             catch (OperationCanceledException) when (_arret.IsCancellationRequested)
@@ -150,6 +160,8 @@ public sealed class SessionLauncher : IDisposable
             }
             catch (Exception)
             {
+                _vitrineDemandee = true;
+
                 // Serveur trop ancien, ou coupure : les pages d'origine ou les dernières reçues restent affichées.
                 try
                 {
@@ -169,6 +181,58 @@ public sealed class SessionLauncher : IDisposable
 
     public string OfflineText =>
         Agent.Connecting ? "Connexion au serveur…" : "Serveur injoignable. Vos jeux installés restent disponibles.";
+
+    // ---------- premier chargement ----------
+    /// <summary>Le premier échange a échoué, ou la connexion est perdue.</summary>
+    public bool Unreachable => !Agent.Connecting && !Online;
+
+    /// <summary>Vrai tant que le serveur n'a pas répondu une première fois à toutes les demandes du bureau.</summary>
+    public bool Loading => !Unreachable && !(_premiereLectureFinie && _vitrineDemandee);
+
+    /// <summary>Part des premières données déjà reçues, de 0 à 1.</summary>
+    public double LoadingProgress
+    {
+        get
+        {
+            bool[] etapes = [Online, Community is not null, Me is not null, Catalog is not null, _vitrineDemandee];
+
+            if (!Loading)
+            {
+                return 1;
+            }
+
+            return (double)etapes.Count(etape => etape) / etapes.Length;
+        }
+    }
+
+    /// <summary>Ce que le launcher attend pendant le premier chargement.</summary>
+    public string LoadingStep
+    {
+        get
+        {
+            if (!Loading)
+            {
+                return "C'est prêt";
+            }
+
+            if (!Online)
+            {
+                return "Connexion au serveur…";
+            }
+
+            if (Me is null)
+            {
+                return "Votre profil…";
+            }
+
+            if (Catalog is null)
+            {
+                return "Le catalogue des jeux…";
+            }
+
+            return "La page d'accueil…";
+        }
+    }
 
     public bool CanInstall => Me?.CanInstall == true;
 
@@ -271,6 +335,7 @@ public sealed class SessionLauncher : IDisposable
         }
 
         _chargement = false;
+        _premiereLectureFinie = true;
         Changed?.Invoke();
     }
 

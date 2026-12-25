@@ -13,14 +13,8 @@ sealed class InstallateurLauncher
 {
     const string CleChoix = @"Software\RaxoShare\Launcher";
 
-    // Dossier fixé par le .msi (Paquets/Launcher/Package.wxs).
-    public static readonly string Dossier = Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-        "Programs",
-        "RaxoShare"
-    );
-
-    static readonly string Programme = Path.Combine(Dossier, "RaxoShare.exe");
+    // Dossier où se trouve la version déjà installée, avant tout changement.
+    readonly string _dossierPrecedent;
 
     readonly Version _versionProposee = Assembly.GetExecutingAssembly().GetName().Version!;
 
@@ -34,6 +28,11 @@ sealed class InstallateurLauncher
     /// <summary>Version déjà présente sur ce PC ; null pour une première installation.</summary>
     public Version? VersionInstallee { get; }
 
+    /// <summary>Dossier d'installation choisi. Le .msi le retient pour les mises à jour suivantes.</summary>
+    public string Dossier { get; set; }
+
+    string Programme => Path.Combine(Dossier, "RaxoShare.exe");
+
     public bool DemarrerAvecWindows { get; set; }
     public bool RaccourciBureau { get; set; }
 
@@ -45,12 +44,27 @@ sealed class InstallateurLauncher
     {
         using var cle = Registry.CurrentUser.OpenSubKey(CleChoix);
 
+        Dossier = LireDossier(cle);
+        _dossierPrecedent = Dossier;
         VersionInstallee = LireVersion();
         DemarrerAvecWindows = cle?.GetValue("Autostart") as string != "non";
         RaccourciBureau = cle?.GetValue("Desktop") as string == "oui";
     }
 
-    static Version? LireVersion()
+    /// <summary>Dossier noté par le .msi ; celui d'origine pour les versions qui ne le notaient pas encore.</summary>
+    static string LireDossier(RegistryKey? cle)
+    {
+        string? connu = cle?.GetValue("InstallDir") as string;
+
+        if (string.IsNullOrWhiteSpace(connu) || DossierInstallation.Probleme(connu) is not null)
+        {
+            return DossierInstallation.ParDefaut;
+        }
+
+        return DossierInstallation.Normaliser(connu);
+    }
+
+    Version? LireVersion()
     {
         FileVersionInfo informations;
 
@@ -78,6 +92,7 @@ sealed class InstallateurLauncher
 
         try
         {
+            Dossier = DossierInstallation.Normaliser(Dossier);
             progression.Report(0);
             paquet = await Task.Run(() => PaquetMsi.Extraire("launcher.msi", temporaire.FullName));
 
@@ -103,9 +118,17 @@ sealed class InstallateurLauncher
 
     void InstallerPaquet(string paquet, string journal)
     {
+        bool changeDeDossier =
+            VersionInstallee is not null && !DossierInstallation.Identiques(Dossier, _dossierPrecedent);
+
+        if (changeDeDossier)
+        {
+            PaquetMsi.Retirer(paquet, journal);
+        }
+
         PaquetMsi.Installer(
             paquet,
-            $"AUTOSTART={Valeur(DemarrerAvecWindows)} DESKTOP={Valeur(RaccourciBureau)}",
+            $"APPDIR=\"{Dossier}\" AUTOSTART={Valeur(DemarrerAvecWindows)} DESKTOP={Valeur(RaccourciBureau)}",
             journal,
             "Une autre version du launcher est déjà installée. Désinstallez-la depuis les paramètres de Windows, puis réessayez."
         );
@@ -133,7 +156,7 @@ sealed class InstallateurLauncher
         }
     }
 
-    public static void OuvrirLauncher()
+    public void OuvrirLauncher()
     {
         Process.Start(new ProcessStartInfo(Programme) { WorkingDirectory = Dossier })?.Dispose();
     }

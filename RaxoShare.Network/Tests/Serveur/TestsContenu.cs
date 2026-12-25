@@ -1,5 +1,6 @@
 using System.Net;
 using System.Net.Http.Json;
+using Microsoft.Extensions.Logging.Abstractions;
 using RaxoShare.Commun;
 using RaxoShare.Network.Serveur;
 
@@ -7,6 +8,35 @@ namespace RaxoShare.Network.Tests;
 
 public class TestsContenu(ServeurEssai serveur) : IClassFixture<ServeurEssai>
 {
+    // ---------- actualisation ----------
+    [Fact]
+    public async Task Old_catalog_is_served_while_it_is_refreshed()
+    {
+        using var fictive = new BibliothequeFictive();
+
+        var bibliotheque = new Bibliotheque(fictive.Config, NullLogger<Bibliotheque>.Instance)
+        {
+            Fraicheur = TimeSpan.Zero,
+        };
+
+        var ancien = bibliotheque.Get();
+        fictive.Ecrire("Emulateurs/Emu/lib/nouveau.dll");
+
+        Assert.Same(ancien, bibliotheque.Get());
+
+        var trouve = false;
+
+        for (var essai = 0; essai < 100 && !trouve; essai++)
+        {
+            await Task.Delay(50);
+            trouve = bibliotheque.Get().Files.ContainsKey("Emulateurs/Emu/lib/nouveau.dll");
+        }
+
+        Assert.True(trouve);
+
+        await bibliotheque.AttendreActualisationAsync();
+    }
+
     // ---------- masquer ----------
     [Fact]
     public async Task Hidden_game_leaves_the_catalog_but_not_the_disk()

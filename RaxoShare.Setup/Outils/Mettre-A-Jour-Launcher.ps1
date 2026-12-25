@@ -4,7 +4,14 @@ $ErrorActionPreference = 'Stop'
 $root = Split-Path (Split-Path $PSScriptRoot)
 $version = ([xml](Get-Content "$root\Directory.Build.props" -Raw)).Project.PropertyGroup.VersionLauncher
 $msi = "$root\releases\RaxoShare-Launcher.msi"
-$exe = "$env:LOCALAPPDATA\Programs\RaxoShare\RaxoShare.exe"
+$dossier = (Get-ItemProperty 'HKCU:\Software\RaxoShare\Launcher' -Name InstallDir -ErrorAction SilentlyContinue).InstallDir
+
+if (-not $dossier)
+{
+    $dossier = "$env:LOCALAPPDATA\Programs\RaxoShare"
+}
+
+$exe = Join-Path $dossier 'RaxoShare.exe'
 $runKey = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run'
 
 if (-not (Test-Path $exe))

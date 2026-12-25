@@ -85,6 +85,10 @@ public sealed partial class Bibliotheque(
     Snapshot? _instantane;
     string _horodatage = "";
     DateTime _construit;
+    Task? _actualisation;
+
+    /// <summary>Âge à partir duquel le catalogue est relu en arrière-plan, même si rien ne semble avoir changé.</summary>
+    public TimeSpan Fraicheur { get; init; } = TimeSpan.FromMinutes(10);
 
     string Donnees => Path.Combine(config.Place(Emplacements.LaunchBox), "Data");
 
@@ -122,12 +126,13 @@ public sealed partial class Bibliotheque(
         {
             var horodatage = Horodatage();
 
-            if (
-                _instantane is not null
-                && horodatage == _horodatage
-                && DateTime.UtcNow - _construit < TimeSpan.FromMinutes(10)
-            )
+            if (_instantane is not null && horodatage == _horodatage)
             {
+                if (DateTime.UtcNow - _construit >= Fraicheur)
+                {
+                    LancerActualisation(_instantane, horodatage);
+                }
+
                 return _instantane;
             }
 
@@ -144,17 +149,73 @@ public sealed partial class Bibliotheque(
                 return _instantane ?? throw new InvalidOperationException("Données LaunchBox illisibles.", erreur);
             }
 
-            journal.LogInformation(
-                "Catalogue : {Games} jeux, {Emus} émulateurs ({Ms} ms)",
-                _instantane.Games.Count,
-                _instantane.Emulators.Count,
-                chrono.ElapsedMilliseconds
-            );
+            NoterConstruction(_instantane, chrono.ElapsedMilliseconds);
 
             _horodatage = horodatage;
             _construit = DateTime.UtcNow;
             return _instantane;
         }
+    }
+
+    /// <summary>
+    /// Relit les fichiers en arrière-plan : la construction peut durer plusieurs secondes, et aucune page ne doit
+    /// l'attendre. À appeler sous le verrou.
+    /// </summary>
+    void LancerActualisation(Snapshot precedent, string horodatage)
+    {
+        if (_actualisation is { IsCompleted: false })
+        {
+            return;
+        }
+
+        _actualisation = Task.Run(() => Actualiser(precedent, horodatage));
+    }
+
+    /// <summary>Se termine quand l'actualisation en cours, s'il y en a une, est finie.</summary>
+    public Task AttendreActualisationAsync()
+    {
+        lock (_verrou)
+        {
+            return _actualisation ?? Task.CompletedTask;
+        }
+    }
+
+    void Actualiser(Snapshot precedent, string horodatage)
+    {
+        var chrono = System.Diagnostics.Stopwatch.StartNew();
+
+        try
+        {
+            var suivant = Build();
+
+            lock (_verrou)
+            {
+                // Un réglage ou une suppression a changé le catalogue entre-temps : ce résultat est dépassé.
+                if (!ReferenceEquals(_instantane, precedent) || _horodatage != horodatage)
+                {
+                    return;
+                }
+
+                _instantane = suivant;
+                _construit = DateTime.UtcNow;
+            }
+
+            NoterConstruction(suivant, chrono.ElapsedMilliseconds);
+        }
+        catch (Exception erreur)
+        {
+            journal.LogWarning("Catalogue non actualisé : {Message}", erreur.Message);
+        }
+    }
+
+    void NoterConstruction(Snapshot instantane, long duree)
+    {
+        journal.LogInformation(
+            "Catalogue : {Games} jeux, {Emus} émulateurs ({Ms} ms)",
+            instantane.Games.Count,
+            instantane.Emulators.Count,
+            duree
+        );
     }
 
     /// <summary>Oblige à relire la bibliothèque, après une suppression.</summary>

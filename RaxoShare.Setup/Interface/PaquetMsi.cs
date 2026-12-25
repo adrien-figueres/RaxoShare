@@ -9,7 +9,9 @@ namespace RaxoShare.Setup.Interface;
 public static class PaquetMsi
 {
     const int ReussiteAvecRedemarrage = 3010;
+    const int InstallationEnCours = 1618;
     const int ProduitInstalle = 5;
+    const int EssaisSiOccupe = 5;
 
     [DllImport("msi.dll", CharSet = CharSet.Unicode)]
     static extern uint MsiOpenPackageExW(string chemin, uint options, out uint produit);
@@ -52,6 +54,49 @@ public static class PaquetMsi
             args += " REINSTALL=ALL REINSTALLMODE=amus";
         }
 
+        Executer(args, journal, autreVersion);
+    }
+
+    /// <summary>
+    /// Retire cette version exacte si elle est installée. Windows ne sait pas la déplacer : pour changer de dossier, il
+    /// faut la retirer puis l'installer de nouveau.
+    /// </summary>
+    public static void Retirer(string chemin, string journal)
+    {
+        if (DejaInstalle(chemin))
+        {
+            Executer($"/x \"{chemin}\" /qn /norestart /l*v \"{journal}\"", journal, "");
+        }
+    }
+
+    static void Executer(string args, string journal, string autreVersion)
+    {
+        int code = Lancer(args);
+
+        // Windows Installer reste parfois occupé quelques instants après une autre opération.
+        for (int essai = 0; essai < EssaisSiOccupe && code == InstallationEnCours; essai++)
+        {
+            Thread.Sleep(2000);
+            code = Lancer(args);
+        }
+
+        if (code is 0 or ReussiteAvecRedemarrage)
+        {
+            return;
+        }
+
+        throw new InvalidOperationException(
+            code switch
+            {
+                InstallationEnCours => "Une autre installation est en cours sur ce PC. Attendez sa fin, puis réessayez.",
+                1638 => autreVersion,
+                _ => $"Windows a refusé l'installation (code {code}). Le détail est dans {journal}",
+            }
+        );
+    }
+
+    static int Lancer(string args)
+    {
         using var processus = Process.Start(
             new ProcessStartInfo(Path.Combine(Environment.SystemDirectory, "msiexec.exe"), args)
             {
@@ -60,20 +105,7 @@ public static class PaquetMsi
         )!;
 
         processus.WaitForExit();
-
-        if (processus.ExitCode is 0 or ReussiteAvecRedemarrage)
-        {
-            return;
-        }
-
-        throw new InvalidOperationException(
-            processus.ExitCode switch
-            {
-                1618 => "Une autre installation est en cours sur ce PC. Attendez sa fin, puis réessayez.",
-                1638 => autreVersion,
-                _ => $"Windows a refusé l'installation (code {processus.ExitCode}). Le détail est dans {journal}",
-            }
-        );
+        return processus.ExitCode;
     }
 
     /// <summary>Vrai si cette version exacte est déjà installée : il faut alors demander une réinstallation.</summary>

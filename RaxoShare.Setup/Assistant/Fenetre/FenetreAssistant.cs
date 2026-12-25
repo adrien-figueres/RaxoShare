@@ -78,40 +78,6 @@ sealed partial class FenetreAssistant : FenetreParcours
         Demarrer(etapes);
     }
 
-    Control ChampDossier(string libelle, string valeur, Action<string> definir, Func<string?> probleme, string correct)
-    {
-        var (ligne, afficher) = Verifier();
-
-        void Update()
-        {
-            afficher(probleme(), correct);
-            Actualiser();
-        }
-
-        var saisie = Saisie(libelle, valeur, valeurCourante =>
-        {
-            definir(valeurCourante.Trim().Trim('"'));
-            Update();
-        });
-
-        var parcourir = new Button { Content = "Parcourir", Margin = new(12, 0, 0, 0) };
-        AutomationProperties.SetName(parcourir, "Parcourir : " + libelle);
-
-        parcourir.Click += async (_, _) =>
-        {
-            var choisis = await StorageProvider.OpenFolderPickerAsync(new() { Title = libelle });
-
-            if (choisis.Count > 0 && choisis[0].TryGetLocalPath() is { } chemin)
-            {
-                saisie.Text = chemin;
-            }
-        };
-
-        DockPanel.SetDock(parcourir, Dock.Right);
-        Update();
-        return Colonne(8, Texte(libelle, 15, Attenue, true), new DockPanel { Children = { parcourir, saisie } }, ligne);
-    }
-
     // ---------- étapes ----------
     Control Accueil()
     {

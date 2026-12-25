@@ -43,6 +43,7 @@ sealed class Bureau : UserControl
             "Captures",
             "M4.6 7.4h2.8l1.7-2.6h5.8l1.7 2.6h2.8A1.6 1.6 0 0 1 21 9v9a1.6 1.6 0 0 1-1.6 1.6H4.6A1.6 1.6 0 0 1 3 18V9a1.6 1.6 0 0 1 1.6-1.6zM12 16.6a3.4 3.4 0 1 0 0-6.8 3.4 3.4 0 0 0 0 6.8z"
         ),
+        .. RubriqueImport(),
         ("profile", "Profil", ""),
         (
             "settings",
@@ -50,6 +51,17 @@ sealed class Bureau : UserControl
             "M3.4 7h9.2M18.6 7h2M15.6 10a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM20.6 17h-9.2M5.4 17h-2M8.4 20a3 3 0 1 0 0-6 3 3 0 0 0 0 6z"
         ),
     ];
+
+    /// <summary>La rubrique n'existe que sur un PC qui a les scripts d'import.</summary>
+    static (string Id, string Name, string Icon)[] RubriqueImport()
+    {
+        if (SessionLauncher.ImportRomStation is null)
+        {
+            return [];
+        }
+
+        return [("romstation", "Import RomStation", "M12 3.6v10.8M7.6 10.2l4.4 4.4 4.4-4.4M4 15.4v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3")];
+    }
 
     readonly FenetrePrincipale _fenetre;
     readonly FondEcran _mur = new();
@@ -81,6 +93,7 @@ sealed class Bureau : UserControl
     readonly BandeauMiseAJour _bandeauMiseAJour;
     readonly Panel _racine = new();
     EcranMiseAJour? _miseAJour;
+    EcranChargement? _chargement;
     readonly TextBlock _texteBandeau = Ui.Text("", 16, Ui.Deep, true);
 
     readonly Panel _superposition = new()
@@ -106,7 +119,16 @@ sealed class Bureau : UserControl
 
     public static IReadOnlyList<(string Id, string Name, string Icon)> Sections => Applications;
 
-    public Bureau(FenetrePrincipale fenetre, SessionLauncher session, Func<Bureau, Page>? debut = null)
+    /// <summary>Avancement affiché par l'écran de chargement ; null s'il n'est pas à l'écran.</summary>
+    public double? LoadingShown => _chargement?.Shown;
+
+    /// <param name="chargement">Avancement à reprendre, si le bureau remplacé était encore en chargement.</param>
+    public Bureau(
+        FenetrePrincipale fenetre,
+        SessionLauncher session,
+        Func<Bureau, Page>? debut = null,
+        double? chargement = null
+    )
     {
         _fenetre = fenetre;
         Session = session;
@@ -152,19 +174,6 @@ sealed class Bureau : UserControl
             "Voir qui est en ligne"
         );
 
-        var repere = new Avalonia.Controls.Shapes.Path
-        {
-            Data = Geometry.Parse("M18 50V14h16a12 12 0 0 1 4 23l9 13H36l-8-12v12zM36 26a4 4 0 1 0-8 0 4 4 0 1 0 8 0z"),
-            Fill = Ui.Acc,
-            Stroke = Ui.Acc,
-            StrokeThickness = 1.6,
-            StrokeJoin = PenLineJoin.Round,
-            Width = 21,
-            Height = 27,
-            Stretch = Stretch.Uniform,
-            VerticalAlignment = VerticalAlignment.Center,
-        };
-
         var chevron = new Avalonia.Controls.Shapes.Path
         {
             Data = Geometry.Parse("M1 1 6 6 11 1"),
@@ -178,12 +187,11 @@ sealed class Bureau : UserControl
             VerticalAlignment = VerticalAlignment.Center,
         };
 
-        var marque = Ui.Title("RaxoShare", 22);
-        marque.VerticalAlignment = VerticalAlignment.Center;
+        var marque = new MarqueRaxo(24) { VerticalAlignment = VerticalAlignment.Center };
 
         var menu = new Button
         {
-            Content = Ui.Row(11, repere, marque, chevron),
+            Content = Ui.Row(11, marque, chevron),
             Classes = { "tile" },
             Padding = new(8, 6),
         };
@@ -273,6 +281,34 @@ sealed class Bureau : UserControl
         Session.Notice += Notify;
         Session.Revoked += SurRevocation;
         Actualiser();
+
+        if (Session.Loading || chargement is not null)
+        {
+            AfficherChargement(chargement ?? 0);
+        }
+    }
+
+    // ---------- premier chargement ----------
+    void AfficherChargement(double avancement)
+    {
+        _chargement = new EcranChargement(Session, avancement);
+        _chargement.Finished += TerminerChargement;
+        _racine.Children.Add(_chargement);
+    }
+
+    async void TerminerChargement()
+    {
+        EcranChargement? ecran = _chargement;
+
+        if (ecran is null)
+        {
+            return;
+        }
+
+        _chargement = null;
+        Actualiser();
+        await ecran.FadeOutAsync();
+        _racine.Children.Remove(ecran);
     }
 
     /// <summary>
@@ -538,6 +574,7 @@ sealed class Bureau : UserControl
                 "community" => new PageCommunaute(this),
                 "messages" => new PageMessages(this),
                 "captures" => new PageCaptures(this),
+                "romstation" when SessionLauncher.ImportRomStation is { } atelier => new PageImport(this, atelier),
                 "settings" => new PageReglages(this),
                 "profile" when Session.Me?.Id is { } id => new PageProfil(this, id),
                 "profile" => new PageReglages(this), // invité ou hors ligne : proposer le compte
@@ -640,6 +677,11 @@ sealed class Bureau : UserControl
         if (evenement.Key == Key.F11)
         {
             BasculerPleinEcran();
+            return true;
+        }
+
+        if (_chargement is not null)
+        {
             return true;
         }
 
