@@ -11,23 +11,19 @@
   <a href="LICENSE"><img src="https://img.shields.io/badge/Licence-AGPL--3.0-ff7d55?style=flat-square" alt="Licence AGPL-3.0"></a>
 </p>
 
-RaxoShare transforme votre PC en serveur de jeux privé : votre bibliothèque reste chez vous, et vos proches y accèdent depuis leur PC ou leur téléphone.
+RaxoShare est un serveur de jeux privé à installer sur son propre PC. La bibliothèque reste chez vous, et vos proches y accèdent depuis leur PC ou leur téléphone.
 
-## ✨ Fonctionnalités
+## Ce qu'on y trouve
 
-| | |
-|---|---|
-| 🎮 **Bibliothèque** | Jeux PC, rétro, DOS et arcade, installés en un clic |
-| 🕹️ **Émulateurs** | Plus de vingt émulateurs à télécharger depuis le backoffice, chacun chez son projet officiel |
-| 🔗 **Comptes de jeux** | Vos jeux Steam, GOG et Epic Games dans le launcher Windows, visibles de vous seul |
-| 🛍️ **Store** | Un accueil et un Store à composer soi-même dans l'éditeur |
-| 💬 **Communauté** | Profils, forums, messages privés et succès RetroAchievements |
-| 📁 **Partage** | Dossiers partagés façon NAS, avec des droits par rôle |
-| 📦 **Envois aux PC** | Logiciels déjà configurés, fichiers et réglages envoyés aux launchers depuis le backoffice, même aux PC éteints |
-| 🎨 **Thèmes** | Plusieurs ambiances et accueils pour le launcher |
-| 🔒 **Sécurité** | TLS 1.3, certificat Let's Encrypt et sauvegardes chiffrées |
+La bibliothèque regroupe des jeux PC, rétro, DOS et arcade, qui s'installent en un clic. Pour les jeux qui en ont besoin, le backoffice permet de télécharger plus de vingt émulateurs, chacun depuis son projet officiel. Dans le launcher Windows, chacun peut aussi relier ses comptes Steam, GOG et Epic Games, et ces jeux-là ne sont visibles que de lui.
 
-## 🏗️ Fonctionnement
+L'accueil et le Store se composent dans un éditeur, et le launcher propose plusieurs thèmes. Côté communauté, il y a des profils, des forums, des messages privés et les succès RetroAchievements.
+
+RaxoShare sert aussi à partager des dossiers, un peu comme un NAS, avec des droits par rôle. Depuis le backoffice, on peut envoyer aux launchers des logiciels déjà configurés, des fichiers et des réglages, même si le PC est éteint à ce moment-là.
+
+Les échanges passent en TLS 1.3, avec un certificat Let's Encrypt, et les sauvegardes sont chiffrées.
+
+## Fonctionnement
 
 ```mermaid
 flowchart LR
@@ -37,13 +33,17 @@ flowchart LR
     S <-->|TLS 1.3| N["🌐 Site et backoffice"]
 ```
 
-## 🚀 Installation du serveur
+## Installation du serveur
 
-**🪟 Windows** : lancez `RaxoShare-Serveur-Setup.exe` et suivez les étapes.
+### Windows
 
-Les nouvelles versions s'installent ensuite toutes seules, la nuit ; l'heure se règle dans le backoffice. Les launchers et l'app Android, qui ont leurs propres versions, se mettent ensuite à jour depuis le serveur.
+Lancez `RaxoShare-Serveur-Setup.exe` et suivez les étapes.
 
-**🐳 Docker** : créez un fichier `.env` à la racine du projet :
+Les nouvelles versions s'installent ensuite toutes seules pendant la nuit, à une heure réglable dans le backoffice. Les launchers et l'app Android ont leurs propres versions et se mettent à jour depuis le serveur.
+
+### Docker
+
+Créez un fichier `.env` à la racine du projet :
 
 ```ini
 # Disque contenant les dossiers Launchbox et Emulateurs
@@ -52,14 +52,16 @@ RAXO_LIBRARY=E:
 RAXO_HOSTS=192.168.1.10
 ```
 
+Puis démarrez le serveur :
+
 ```sh
 docker compose up -d --build
 docker logs raxoshare   # code d'installation et empreinte du certificat
 ```
 
-Le backoffice s'ouvre ensuite sur `https://<serveur>:8443/admin.html`.
+Une fois le serveur lancé, le backoffice est accessible sur `https://<serveur>:8443/admin.html`.
 
-## 🛠️ Développement
+## Développement
 
 ```powershell
 # Construire les installateurs, sans toucher au serveur ni au launcher de ce PC
@@ -75,8 +77,8 @@ dotnet test RaxoShare.Network/Tests
 .\build.cmd
 ```
 
-📖 Architecture, réglages et conventions : [LISEZMOI.md](LISEZMOI.md)
+L'architecture, les réglages et les conventions sont expliqués dans [LISEZMOI.md](LISEZMOI.md).
 
-## 📜 Licence
+## Licence
 
-RaxoShare est libre et gratuit, sous licence [AGPL-3.0](LICENSE) : toute version modifiée, distribuée ou proposée en ligne, doit aussi rendre son code public.
+RaxoShare est libre et gratuit, sous licence [AGPL-3.0](LICENSE). Si vous en distribuez une version modifiée, ou si vous la proposez en ligne, son code doit aussi être public.
