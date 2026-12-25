@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Apparence et fonctionnement communs aux installateurs du serveur et du launcher. -->
+  <PropertyGroup>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <!-- L'application reçoit sa fenêtre à la construction : le chargeur XAML dynamique, inutilisé, ne peut pas la créer. -->
+    <NoWarn>$(NoWarn);AVLN3001</NoWarn>
+    <IsTrimmable>true</IsTrimmable>
+  </PropertyGroup>
+  <ItemGroup>
+    <AvaloniaResource Include="Assets\**" />
+    <PackageReference Include="Avalonia" Version="12.2.2" />
+    <PackageReference Include="Avalonia.Desktop" Version="12.2.2" />
+    <PackageReference Include="Avalonia.Themes.Fluent" Version="12.2.2" />
+  </ItemGroup>
+</Project>

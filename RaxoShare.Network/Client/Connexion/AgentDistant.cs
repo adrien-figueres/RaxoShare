@@ -20,6 +20,9 @@ public sealed class AgentDistant(ConnexionServeur serveur, GestionnaireJeux jeux
     /// <summary>Des parties viennent d'être ajoutées au profil.</summary>
     public event Action? SessionsSent;
 
+    /// <summary>Un envoi du backoffice attend ce PC.</summary>
+    public event Action? DeploymentAnnounced;
+
     public void Start()
     {
         _ = Task.Run(() => BoucleAsync(RecevoirAsync));
@@ -115,6 +118,9 @@ public sealed class AgentDistant(ConnexionServeur serveur, GestionnaireJeux jeux
                         break;
                     case TypesCommande.Launch:
                         jeux.Launch(commandeCourante.GameId);
+                        break;
+                    case TypesCommande.Deploy:
+                        DeploymentAnnounced?.Invoke();
                         break;
                 }
             }

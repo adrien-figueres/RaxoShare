@@ -54,6 +54,9 @@ public sealed class GestionnaireJeux : IDisposable
     readonly CancellationTokenSource _arret = new();
     readonly Task _ouvrier;
 
+    /// <summary>Pris pendant le passage d'un émulateur en mode portable : aucun jeu ne doit démarrer.</summary>
+    readonly SemaphoreSlim _conversion = new(1);
+
     /// <summary>Déclenché (depuis un autre thread) quand une tâche change d'état.</summary>
     public event Action? Changed;
 
@@ -410,6 +413,7 @@ public sealed class GestionnaireJeux : IDisposable
                 }
             }
 
+            await Task.Run(() => RendrePortable(lancement), annulation);
             await PoserReglagesAsync(tache, lancement, annulation);
         }
 
@@ -430,6 +434,55 @@ public sealed class GestionnaireJeux : IDisposable
     }
 
     // ---------- réglages des émulateurs ----------
+    /// <summary>Passe en mode portable les émulateurs déjà installés par le launcher. À appeler au démarrage.</summary>
+    public Task MakeEmulatorsPortableAsync()
+    {
+        List<ParametresLancement> lancements;
+
+        lock (_verrou)
+        {
+            lancements = _etat
+                .Games.Values.Select(jeu => jeu.Launch)
+                .OfType<ParametresLancement>()
+                .Where(lancement => _etat.Emulators.Contains(lancement.EmulatorId))
+                .DistinctBy(lancement => lancement.EmulatorId)
+                .ToList();
+        }
+
+        return Task.Run(() =>
+        {
+            foreach (var lancement in lancements)
+            {
+                RendrePortable(lancement);
+            }
+        });
+    }
+
+    void RendrePortable(ParametresLancement lancement)
+    {
+        if (!ReglagesEmulateurs.IsKnown(lancement.Exe))
+        {
+            return;
+        }
+
+        _conversion.Wait();
+
+        try
+        {
+            var executable = CheminLocal(PlaceEmulateur(lancement.EmulatorId), lancement.Exe);
+            EmulatorSettings.MakePortable(lancement.Exe, executable);
+        }
+        catch (Exception erreur) when (erreur is IOException or UnauthorizedAccessException)
+        {
+            // Émulateur ouvert, dossier protégé ou disque plein : il garde ses réglages dans le profil Windows. Nouvel
+            // essai au prochain démarrage.
+        }
+        finally
+        {
+            _conversion.Release();
+        }
+    }
+
     /// <summary>
     /// Pose les réglages partagés, si l'émulateur n'a jamais été réglé sur ce PC, puis les BIOS qui manquent.
     /// </summary>
@@ -840,7 +893,17 @@ public sealed class GestionnaireJeux : IDisposable
             throw new FileNotFoundException("L'émulateur est introuvable. Réinstallez le jeu.");
         }
 
-        return new(executable, $"{lancement.Arguments} \"{fichier}\"".Trim())
+        var arguments = $"\"{fichier}\"";
+
+        if (Path.GetFileName(executable).Equals("mame.exe", StringComparison.OrdinalIgnoreCase))
+        {
+            // MAME attend le nom du jeu, et le dossier où chercher ses fichiers, son parent et son BIOS.
+            var dossierRoms = Path.GetDirectoryName(fichier);
+            var ensemble = Path.GetFileNameWithoutExtension(fichier);
+            arguments = $"-rompath \"{dossierRoms}\" \"{ensemble}\"";
+        }
+
+        return new(executable, $"{lancement.Arguments} {arguments}".Trim())
         {
             WorkingDirectory = Path.GetDirectoryName(executable),
             UseShellExecute = false,
@@ -848,6 +911,25 @@ public sealed class GestionnaireJeux : IDisposable
     }
 
     public void Launch(string id)
+    {
+        if (!_conversion.Wait(TimeSpan.Zero))
+        {
+            throw new InvalidOperationException(
+                "Les réglages d'un émulateur sont en cours de copie. Réessayez dans un instant."
+            );
+        }
+
+        try
+        {
+            Demarrer(id);
+        }
+        finally
+        {
+            _conversion.Release();
+        }
+    }
+
+    void Demarrer(string id)
     {
         var infos = Prepare(id);
         string titre;

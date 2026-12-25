@@ -9,9 +9,9 @@ public sealed partial class ReglagesEmulateurs
     const string DossierBiosHabituel = "bios";
 
     /// <summary>Dossier de BIOS écrit dans les réglages, ou null s'il n'est pas précisé.</summary>
-    static string? LireDossierBios(Profil profil, string texte)
+    static string? LireDossierBios(ProfilEmulateur profil, string texte)
     {
-        foreach (var (section, cle, ligne) in Lignes(texte))
+        foreach (var (section, cle, ligne) in NettoyeurReglages.Lignes(texte))
         {
             if (
                 cle is not null
@@ -31,7 +31,7 @@ public sealed partial class ReglagesEmulateurs
         return null;
     }
 
-    static string TexteDesReglages(Profil profil, string dossier)
+    static string TexteDesReglages(ProfilEmulateur profil, string dossier)
     {
         var principal = Path.Combine(dossier, profil.Principal);
 
@@ -43,7 +43,7 @@ public sealed partial class ReglagesEmulateurs
         return "";
     }
 
-    static string DossierBios(Profil profil, string dossier)
+    static string DossierBios(ProfilEmulateur profil, string dossier)
     {
         var choisi = LireDossierBios(profil, TexteDesReglages(profil, dossier)) ?? DossierBiosHabituel;
         return Path.GetFullPath(Path.Combine(dossier, choisi));
@@ -53,7 +53,7 @@ public sealed partial class ReglagesEmulateurs
     public List<BiosLocal> ReadBios(string programme, string? executable)
     {
         var trouves = new List<BiosLocal>();
-        var profil = Trouver(programme);
+        var profil = ProfilEmulateur.Trouver(programme);
 
         if (profil?.CleBios is null)
         {
@@ -61,7 +61,12 @@ public sealed partial class ReglagesEmulateurs
         }
 
         var dossier = DossierReglages(profil, executable);
-        var texte = MarquerDossiers(TexteDesReglages(profil, dossier), dossier, executable, NomDuDossier(programme));
+        var texte = NettoyeurReglages.MarquerDossiers(
+            TexteDesReglages(profil, dossier),
+            dossier,
+            executable,
+            NettoyeurReglages.NomDuDossier(programme)
+        );
         var choisi = LireDossierBios(profil, texte);
 
         if (choisi is not null && choisi.Contains("{raxo:emulateur:"))
@@ -96,7 +101,7 @@ public sealed partial class ReglagesEmulateurs
     public List<BiosLocal> MissingBios(string programme, string executable, List<BiosPartage>? partages)
     {
         var absents = new List<BiosLocal>();
-        var profil = Trouver(programme);
+        var profil = ProfilEmulateur.Trouver(programme);
 
         if (profil?.CleBios is null || partages is null)
         {

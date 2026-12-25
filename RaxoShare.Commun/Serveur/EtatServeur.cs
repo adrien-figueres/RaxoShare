@@ -25,7 +25,9 @@ public record EtatServeur(
     string? DomainError = null,
     string Login = "",
     string? UpdateAvailable = null,
-    string? UpdateError = null
+    string? UpdateError = null,
+    bool UpdateCanInstall = false,
+    bool UpdateRunning = false
 );
 
 public record ReglagesIdentite(string Name, string Welcome);

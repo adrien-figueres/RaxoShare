@@ -11,6 +11,9 @@ public sealed partial class Bibliotheque
 {
     const string PlateformeWindows = "Windows";
 
+    /// <summary>Début du numéro d'un émulateur téléchargé depuis le backoffice.</summary>
+    const string PrefixeTelecharge = "raxo-";
+
     /// <summary>Tout ce qui est réuni pendant la construction.</summary>
     sealed class Construction
     {
@@ -23,6 +26,7 @@ public sealed partial class Bibliotheque
         public Dictionary<string, ManifesteJeu> Jeux { get; } = [];
         public Dictionary<string, string> Jaquettes { get; } = [];
         public Dictionary<(string Game, string Name), string> Visuels { get; } = [];
+        public List<(string Dossier, string Programme)> DossiersEmulateurs { get; } = [];
         public HashSet<string> IdsMasques { get; } = [];
         public HashSet<string> JaquettesDessinees { get; } = [];
         public HashSet<string> DejaDansLaunchBox { get; } = [];
@@ -64,6 +68,8 @@ public sealed partial class Bibliotheque
             .Select(LireLien)
             .ToList();
 
+        AjouterEmulateursTelecharges(construction);
+
         foreach (var fichierConsole in Directory.EnumerateFiles(Path.Combine(Donnees, "Platforms"), "*.xml"))
         {
             AjouterConsole(fichierConsole, construction);
@@ -76,6 +82,7 @@ public sealed partial class Bibliotheque
         return catalogue with
         {
             CheminsMasques = ReunirCheminsMasques(catalogue),
+            DossiersEmulateurs = construction.DossiersEmulateurs,
         };
     }
 
@@ -113,17 +120,72 @@ public sealed partial class Bibliotheque
             return;
         }
 
+        PublierEmulateur(id, Texte(fiche, "Title") ?? id, programme, Texte(fiche, "CommandLine") ?? "", construction);
+    }
+
+    /// <summary>
+    /// Émulateurs téléchargés depuis le backoffice. Leurs liens passent après ceux de LaunchBox : ils ne servent qu'aux
+    /// consoles qui n'ont pas déjà un émulateur.
+    /// </summary>
+    void AjouterEmulateursTelecharges(Construction construction)
+    {
+        var programmesConnus = construction
+            .Emulateurs.Values
+            .Concat(construction.EmulateursMasques.Values)
+            .Select(emulateur => emulateur.Exe)
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+
+        foreach (var (telecharge, source) in telecharges?.Installed() ?? [])
+        {
+            var id = PrefixeTelecharge + telecharge.Id;
+            var programme = Trouver($"{NomEmulateurs}/{telecharge.Folder}/{telecharge.Program}");
+
+            // Déjà déclaré dans LaunchBox : sa fiche l'emporte.
+            if (programme is null || programmesConnus.Contains(CheminRelatif(programme.FullName)!))
+            {
+                continue;
+            }
+
+            PublierEmulateur(id, telecharge.Name, programme, source?.Arguments ?? "", construction);
+
+            if (source?.Arguments is null)
+            {
+                continue;
+            }
+
+            foreach (var plateforme in source.Platforms)
+            {
+                construction.Liens.Add(new LienEmulateur(id, plateforme, source.Arguments, true, false));
+            }
+        }
+    }
+
+    void PublierEmulateur(
+        string id,
+        string titre,
+        FileInfo programme,
+        string arguments,
+        Construction construction
+    )
+    {
         var masque = construction.ClesMasquees.Contains("emulator:" + id) || config.IsHidden(programme.FullName);
 
+        var dossierEmulateur = programme.Directory!.FullName;
+        construction.DossiersEmulateurs.Add((dossierEmulateur, programme.Name));
+
+        bool EstPersonnel(FileSystemInfo element) =>
+            FichiersPersonnels.Contains(programme.Name, Path.GetRelativePath(dossierEmulateur, element.FullName));
+
         var fichiers = ParcourirDossier(programme.Directory!, dossier =>
-                dossier.Name.Equals("Roms", StringComparison.OrdinalIgnoreCase)
+                dossier.Name.Equals("Roms", StringComparison.OrdinalIgnoreCase) || EstPersonnel(dossier)
             )
+            .Where(fichier => !EstPersonnel(fichier))
             .Where(fichier => masque || !config.IsHidden(fichier.FullName))
             .ToList();
 
         var chemin = CheminRelatif(programme.FullName)!;
         var taille = fichiers.Sum(fichier => fichier.Length);
-        var infos = new InfosEmulateur(id, Texte(fiche, "Title") ?? id, taille, chemin);
+        var infos = new InfosEmulateur(id, titre, taille, chemin);
         var manifeste = new ManifesteEmulateur(infos, chemin, [.. fichiers.Select(Entree)]);
 
         if (masque)
@@ -134,7 +196,7 @@ public sealed partial class Bibliotheque
 
         PublierFichiers(fichiers, construction);
         construction.Emulateurs[id] = manifeste;
-        construction.ArgumentsEmulateurs[id] = Texte(fiche, "CommandLine") ?? "";
+        construction.ArgumentsEmulateurs[id] = arguments;
     }
 
     static LienEmulateur LireLien(XElement fiche)
@@ -216,7 +278,15 @@ public sealed partial class Bibliotheque
     {
         var masque = construction.ClesMasquees.Contains("game:" + id) || config.IsHidden(fichierPrincipal.FullName);
 
-        var fichiers = FichiersDuJeu(fichierPrincipal)
+        var lancement = ChoisirLancement(fiche, plateforme, construction);
+        var fichiersTrouves = FichiersDuJeu(fichierPrincipal);
+
+        if (Path.GetFileName(lancement?.Exe) is "mame.exe")
+        {
+            fichiersTrouves.AddRange(FichiersNecessairesMame(fichierPrincipal));
+        }
+
+        var fichiers = fichiersTrouves
             .Where(fichier => masque || !config.IsHidden(fichier.FullName))
             .ToList();
 
@@ -260,7 +330,6 @@ public sealed partial class Bibliotheque
 
         AjouterCaptures(id, captures, construction);
 
-        var lancement = ChoisirLancement(fiche, plateforme, construction);
         var dateSortie = Texte(fiche, "ReleaseDate");
         var annee = dateSortie is { Length: >= 4 } ? dateSortie[..4] : visuelsTelecharges?.Year;
 
@@ -347,7 +416,13 @@ public sealed partial class Bibliotheque
 
         if (id is null || !construction.Emulateurs.ContainsKey(id))
         {
-            id = construction.Liens.FirstOrDefault(lien => lien.Plateforme == plateforme && lien.ParDefaut)?.Emulateur;
+            id = construction
+                .Liens.FirstOrDefault(lien =>
+                    lien.Plateforme == plateforme
+                    && lien.ParDefaut
+                    && construction.Emulateurs.ContainsKey(lien.Emulateur)
+                )
+                ?.Emulateur;
         }
 
         if (id is null || !construction.Emulateurs.TryGetValue(id, out var emulateur))

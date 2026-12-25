@@ -126,6 +126,34 @@ const facts = (rows) =>
 
 const stat = (value, label) => el('div', {}, el('strong', { textContent: value }), label);
 
+/** Chaque programme a son propre numéro. Launcher et app : ceux que ce serveur propose en téléchargement. */
+function versionsPanel()
+{
+    let launcher = 'Non publié sur ce serveur';
+    let android = 'Non publiée sur ce serveur';
+
+    if (info.hasInstaller)
+    {
+        launcher = info.launcherVersion;
+    }
+
+    if (info.hasAndroid)
+    {
+        android = info.androidVersion;
+    }
+
+    return el(
+        'section',
+        { className: 'panel' },
+        el('h2', { textContent: 'Versions' }),
+        facts([
+            ['Backoffice', info.version],
+            ['Launcher Windows', launcher],
+            ['App Android', android],
+        ]),
+    );
+}
+
 async function statusPage()
 {
     const s = state;
@@ -138,7 +166,7 @@ async function statusPage()
         s.domainError && ['#/domain', 'Nom de domaine : ' + s.domainError],
         b.error && ['#/backups', 'Dernière sauvegarde : ' + b.error],
         !b.next && ['#/backups', 'La sauvegarde automatique est désactivée.'],
-        s.updateAvailable && ['#/server', `RaxoShare ${s.updateAvailable} est disponible.`],
+        s.updateAvailable && !bandeauVisible() && ['#/server', `RaxoShare ${s.updateAvailable} est disponible.`],
         s.updateError && ['#/server', 'Mise à jour : ' + s.updateError],
         s.restartNeeded && ['#/server', 'Un réglage réseau attend le redémarrage du serveur.'],
         ...s.disks
@@ -241,7 +269,6 @@ async function statusPage()
                 { className: 'panel' },
                 el('h2', { textContent: 'Serveur' }),
                 facts([
-                    ['Version', s.version],
                     ['Fonctionnement', s.host],
                     ['Port', String(s.port)],
                     ['Émulateurs', String(s.emulators)],
@@ -249,6 +276,7 @@ async function statusPage()
                     ['Prochaine sauvegarde', prochaineSauvegarde],
                 ]),
             ),
+            versionsPanel(),
         ),
     ];
 }
@@ -263,7 +291,7 @@ const PLACES = {
     emulators: [
         'Émulateurs',
         'Les émulateurs, avec leurs jeux dans « Roms ».',
-        'M7.4 8.4h9.2a4.4 4.4 0 0 1 4.3 5.3l-.6 2.7a2.2 2.2 0 0 1-3.8.9l-1.7-2H9.2l-1.7 2a2.2 2.2 0 0 1-3.8-.9l-.6-2.7a4.4 4.4 0 0 1 4.3-5.3zM8 10.6v3M6.5 12.1h3M15.6 12.1h.1',
+        ICONE_EMULATEURS,
     ],
     games: [
         'Jeux',
@@ -1368,7 +1396,7 @@ async function setupPage()
 }
 
 // ---------- serveur ----------
-/** Mises à jour publiées sur GitHub. Les launchers et l'app Android suivent la version du serveur. */
+/** Mises à jour publiées sur GitHub. Le paquet du serveur contient aussi le launcher et l'app Android, qui ont leurs propres versions. */
 function updatePanel(u)
 {
     let enabled = u.plan.enabled;
@@ -1413,7 +1441,7 @@ function updatePanel(u)
         el('p', {}, el('strong', { textContent: etat })),
         u.error && el('p', { className: 'bad', textContent: u.error }),
         facts([
-            ['Version installée', u.version],
+            ['Version du backoffice', u.version],
             ['Dernière vérification', u.checked ? when(u.checked) : 'Pas encore faite'],
             u.next && ['Installation prévue', new Date(u.next).toLocaleString('fr-FR', { dateStyle: 'long', timeStyle: 'short' })],
         ]),
@@ -1448,15 +1476,8 @@ function updatePanel(u)
                 u.canInstall &&
                 u.available &&
                 !u.running &&
-                btn(
-                    'Installer maintenant',
-                    act(
-                        'Mise à jour lancée. Le serveur redémarrera tout seul.',
-                        () => api('/admin/updates/install', 'POST'),
-                        'Mettre à jour le serveur ? Les téléchargements en cours seront interrompus, puis reprendront.',
-                    ),
-                    true,
-                ),
+                btn('Installer maintenant', ouvrirMiseAJour, true),
+            u.running && btn('Voir la progression', ouvrirMiseAJour, true),
         ),
     );
 
@@ -1628,6 +1649,8 @@ const NAV = [
     ],
     ['/vitrine.html', 'Accueil et Store', 'M3.6 5h16.8v14H3.6zM3.6 9.4h16.8M9.4 9.4V19'],
     ['dossiers', 'Dossiers et fichiers partagés', FOLDER],
+    ['emulateurs', 'Émulateurs', ICONE_EMULATEURS],
+    ['envois', 'Envois aux PC', ICONE_ENVOIS],
     ['external', 'API Externe', PLACES.images[2]],
     ['backups', 'Sauvegardes', PLACES.backups[2]],
     [
@@ -1659,6 +1682,8 @@ const PAGES = {
     status: statusPage,
     dossiers: foldersPage,
     dossier: folderPage,
+    emulateurs: emulateursPage,
+    envois: envoisPage,
     external: externalPage,
     roles: rolesPage,
     database: databasePage,
@@ -1724,6 +1749,9 @@ function renderNav()
         el('div', {}, el('strong', { textContent: me.name }), el('small', { textContent: roleName(me) })),
         out,
     );
+
+    $('version').textContent = `Backoffice ${info.version}`;
+    afficherBandeau();
 }
 
 async function refresh()

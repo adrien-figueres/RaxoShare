@@ -45,7 +45,7 @@ sealed class FenetrePrincipale : Window
             if (!_fermeture)
             {
                 evenement.Cancel = true;
-                Hide();
+                HideToTray();
             }
         };
 
@@ -138,30 +138,110 @@ sealed class FenetrePrincipale : Window
     {
         session.Arrived += nouveaute =>
         {
-            if (Watched && _bureau is not null)
-            {
-                _bureau.Announce(nouveaute);
-            }
-            else
-            {
-                NotificationsWindows.Show(nouveaute);
-            }
+            Annoncer(nouveaute);
         };
 
         session.AutoUpdateReady += () => InstallerEnSilence(session);
+        session.FullscreenChanged += ReglerPleinEcran;
 
         return session;
     }
 
+    void ReglerPleinEcran(bool actif)
+    {
+        // Fenêtre fermée : le réglage s'appliquera au prochain démarrage, sans la faire surgir.
+        if (!IsVisible)
+        {
+            return;
+        }
+
+        if (actif)
+        {
+            WindowState = WindowState.FullScreen;
+        }
+        else if (WindowState == WindowState.FullScreen)
+        {
+            WindowState = WindowState.Normal;
+        }
+    }
+
+    /// <summary>
+    /// Notification de Windows, même au premier plan, sauf si la page ouverte montre déjà la nouveauté. En plein écran,
+    /// Windows masque ses notifications : le bandeau du launcher les remplace.
+    /// </summary>
+    void Annoncer(Nouveaute nouveaute)
+    {
+        bool affichee;
+
+        if (!Watched || _bureau is null)
+        {
+            NotificationsWindows.Show(nouveaute);
+            return;
+        }
+
+        if (_bureau.AlreadyShows(nouveaute))
+        {
+            return;
+        }
+
+        if (WindowState == WindowState.FullScreen)
+        {
+            _bureau.Announce(nouveaute);
+            return;
+        }
+
+        affichee = NotificationsWindows.Show(nouveaute);
+
+        if (!affichee)
+        {
+            _bureau.Announce(nouveaute);
+        }
+    }
+
+    /// <summary>Réduit le launcher dans la zone de notification ; la première fois, explique où il est passé.</summary>
+    public void HideToTray()
+    {
+        string temoin = Path.Combine(Program.DataDir, "zone-notification.vu");
+
+        Hide();
+
+        if (File.Exists(temoin))
+        {
+            return;
+        }
+
+        NotificationsWindows.Show(
+            new(
+                TypesNouveaute.Background,
+                "RaxoShare reste actif ici",
+                "Il continue près de l'horloge, parfois derrière la flèche ^. Pour l'arrêter : clic droit sur l'icône, puis Quitter."
+            )
+        );
+
+        try
+        {
+            Directory.CreateDirectory(Program.DataDir);
+            File.WriteAllText(temoin, "");
+        }
+        catch (Exception erreur) when (erreur is IOException or UnauthorizedAccessException)
+        {
+            // Au pire, l'explication sera affichée une seconde fois.
+        }
+    }
+
     // ---------- mise à jour ----------
-    static async Task<string> TelechargerMiseAJourAsync(SessionLauncher session)
+    static async Task<string> TelechargerMiseAJourAsync(
+        SessionLauncher session,
+        IProgress<AvancementTelechargement>? avancement = null,
+        CancellationToken annulation = default
+    )
     {
         var dossier = Directory.CreateTempSubdirectory("RaxoShare-").FullName;
         var fichier = Path.Combine(dossier, "RaxoShare-Launcher.msi");
 
         try
         {
-            await session.Server.DownloadInstallerAsync(fichier);
+            await session.Server.DownloadInstallerAsync(fichier, avancement, annulation);
         }
         catch (Exception)
         {
@@ -172,28 +252,35 @@ sealed class FenetrePrincipale : Window
         return fichier;
     }
 
-    /// <summary>Demandée par l'utilisateur : le .msi remplace cette version, puis rouvre le launcher.</summary>
-    public async Task InstallUpdateAsync(SessionLauncher session)
+    /// <summary>Demandée par l'utilisateur, depuis EcranMiseAJour. Renvoie l'installateur téléchargé.</summary>
+    public async Task<string> DownloadUpdateAsync(
+        SessionLauncher session,
+        IProgress<AvancementTelechargement> avancement,
+        CancellationToken annulation
+    )
     {
-        string fichier;
-
         if (_miseAJour)
         {
-            return;
+            throw new InvalidOperationException("Une mise à jour se prépare déjà. Réessayez dans un instant.");
         }
 
         _miseAJour = true;
 
         try
         {
-            fichier = await TelechargerMiseAJourAsync(session);
-            Process.Start("msiexec.exe", ["/i", fichier, "/passive", "RELAUNCH=1"]).Dispose();
-            QuitApp();
+            return await TelechargerMiseAJourAsync(session, avancement, annulation);
         }
         finally
         {
             _miseAJour = false;
         }
+    }
+
+    /// <summary>Le .msi remplace cette version, puis rouvre le launcher. Windows montre sa propre jauge.</summary>
+    public void InstallUpdate(string fichier)
+    {
+        Process.Start("msiexec.exe", ["/i", fichier, "/passive", "RELAUNCH=1"]).Dispose();
+        QuitApp();
     }
 
     /// <summary>
@@ -221,7 +308,7 @@ sealed class FenetrePrincipale : Window
                 return;
             }
 
-            session.Save(session.Settings with { AutoUpdateTried = session.Info!.Version });
+            session.Save(session.Settings with { AutoUpdateTried = session.Info!.LauncherVersion });
             Process.Start("msiexec.exe", ["/i", fichier, "/qn", "RELAUNCH=2"]).Dispose();
             QuitApp();
         }
@@ -238,6 +325,11 @@ sealed class FenetrePrincipale : Window
     /// <summary>Ouvre ce qu'annonçait une notification, dès que l'animation de démarrage est finie.</summary>
     public void Open(Nouveaute nouveaute)
     {
+        if (nouveaute.Kind == TypesNouveaute.Background)
+        {
+            return; // la fenêtre revient telle qu'elle était
+        }
+
         if (_bureau is not null)
         {
             _bureau.Open(nouveaute);

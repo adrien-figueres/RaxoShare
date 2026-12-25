@@ -1,0 +1,42 @@
+/* Page Émulateurs : consoles de chaque émulateur et formulaire d'ajout d'une source. Les cartes viennent de commun/repertoires.css. */
+.consoles {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+.consoles span {
+    padding: 5px 13px;
+    border-radius: 14px;
+    background: rgb(0 0 0 / 0.26);
+    font-size: 14px;
+    font-weight: 700;
+}
+
+.provenance {
+    overflow-wrap: anywhere;
+}
+
+section > h2 + .deux {
+    margin-top: 18px;
+}
+
+.choix-consoles {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(260px, 100%), 1fr));
+    gap: 6px 18px;
+    max-height: 260px;
+    overflow: auto;
+    margin: 12px 0;
+    padding: 14px 18px;
+    border-radius: 18px;
+    background: rgb(0 0 0 / 0.26);
+}
+
+.ask details > p {
+    margin: 10px 0;
+}
+
+.ask details > label {
+    margin-top: 12px;
+}

@@ -66,7 +66,7 @@ sealed class CarteEmulateurs : UserControl
                 18,
                 Ui.Title("Réglages des émulateurs"),
                 Ui.Text(
-                    "Les réglages partagés (manettes, image, son) sont posés à l'installation d'un jeu, si l'émulateur n'a jamais été réglé sur le PC. Les BIOS partagés qui manquent sont toujours ajoutés.",
+                    "Les réglages partagés (manettes, image, son) sont posés à l'installation d'un jeu, si l'émulateur n'a jamais été réglé sur le PC. Les BIOS partagés qui manquent sont toujours ajoutés. Réglages et sauvegardes sont rangés dans le dossier de chaque émulateur.",
                     16,
                     Ui.Mut
                 ),
@@ -100,7 +100,7 @@ sealed class CarteEmulateurs : UserControl
                 $"Réglages de {emulateur.Title} partagés."
             );
 
-            if (partage is not null)
+            if (partage is { Library: false })
             {
                 Ajouter(
                     "Retirer",

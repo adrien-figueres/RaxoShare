@@ -387,13 +387,40 @@ public sealed partial class ConnexionServeur : IDisposable
     public Task<byte[]> MediaAsync(string nom, CancellationToken annulation = default) =>
         LireOctetsAsync("api/media/" + Uri.EscapeDataString(nom), annulation);
 
-    /// <summary>Télécharge l'installateur du launcher publié par le serveur.</summary>
-    public async Task DownloadInstallerAsync(string fichier, CancellationToken annulation = default)
+    /// <summary>
+    /// Télécharge l'installateur du launcher publié par le serveur. L'avancement est donné à chaque pour cent.
+    /// </summary>
+    public async Task DownloadInstallerAsync(
+        string fichier,
+        IProgress<AvancementTelechargement>? avancement = null,
+        CancellationToken annulation = default
+    )
     {
+        var tampon = new byte[1 << 17];
+        long recus = 0;
+        long annonces = 0;
+        long taille;
+        int lus;
+
         using var requete = new HttpRequestMessage(HttpMethod.Get, "download/launcher.msi");
         using var reponse = await EnvoyerAsync(requete, null, annulation);
+        await using var source = await reponse.Content.ReadAsStreamAsync(annulation);
         await using var sortie = File.Create(fichier);
-        await reponse.Content.CopyToAsync(sortie, annulation);
+
+        taille = reponse.Content.Headers.ContentLength ?? 0;
+        avancement?.Report(new(0, taille));
+
+        while ((lus = await source.ReadAsync(tampon, annulation)) > 0)
+        {
+            await sortie.WriteAsync(tampon.AsMemory(0, lus), annulation);
+            recus += lus;
+
+            if (recus - annonces >= taille / 100 || recus == taille)
+            {
+                annonces = recus;
+                avancement?.Report(new(recus, taille));
+            }
+        }
     }
 
     /// <summary>

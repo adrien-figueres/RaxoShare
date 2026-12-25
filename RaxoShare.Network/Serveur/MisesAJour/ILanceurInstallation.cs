@@ -11,5 +11,8 @@ public interface ILanceurInstallation
     CompteRenduInstallation Read();
 }
 
-/// <summary>Compte rendu du service d'installation. Written : moment où il l'a écrit.</summary>
-public sealed record CompteRenduInstallation(string Step, string Error, DateTimeOffset? Written);
+/// <summary>
+/// Compte rendu du service d'installation. Written : moment où il l'a écrit. Progress : pourcentage du téléchargement,
+/// null pour les autres étapes.
+/// </summary>
+public sealed record CompteRenduInstallation(string Step, string Error, DateTimeOffset? Written, int? Progress = null);

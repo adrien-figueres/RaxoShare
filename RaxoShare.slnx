@@ -7,5 +7,9 @@
     <Project Path="RaxoShare.Network/Serveur/RaxoShare.Network.Serveur.csproj" />
     <Project Path="RaxoShare.Network/Tests/RaxoShare.Network.Tests.csproj" />
   </Folder>
-  <Project Path="RaxoShare.Setup/Assistant/RaxoShare.Setup.csproj" />
+  <Folder Name="/RaxoShare.Setup/">
+    <Project Path="RaxoShare.Setup/Assistant/RaxoShare.Setup.csproj" />
+    <Project Path="RaxoShare.Setup/AssistantLauncher/RaxoShare.Setup.Launcher.csproj" />
+    <Project Path="RaxoShare.Setup/Interface/RaxoShare.Setup.Interface.csproj" />
+  </Folder>
 </Solution>

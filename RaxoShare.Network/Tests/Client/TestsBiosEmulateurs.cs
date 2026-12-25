@@ -40,6 +40,12 @@ public sealed class TestsBiosEmulateurs : IAsyncLifetime
         return Path.Combine(_dossier, pc, nameof(Environment.SpecialFolder.LocalApplicationData), "DuckStation", relatif);
     }
 
+    /// <summary>Fichier de l'émulateur installé par le launcher, en mode portable.</summary>
+    string Installe(string pc, string relatif)
+    {
+        return Path.Combine(_dossier, "jeux-" + pc, "Emulateurs", "Emu", relatif);
+    }
+
     void Ecrire(string pc, string relatif, byte[] contenu)
     {
         Directory.CreateDirectory(Path.GetDirectoryName(Chemin(pc, relatif))!);
@@ -84,9 +90,9 @@ public sealed class TestsBiosEmulateurs : IAsyncLifetime
         await PartagerAsync(serveur);
         await InstallerAsync(serveur, "b");
 
-        Assert.Contains("SetupWizardIncomplete = false", File.ReadAllText(Chemin("b", "settings.ini")));
-        Assert.Equal(_contenuBios, File.ReadAllBytes(Chemin("b", "bios/" + NomBios)));
-        Assert.False(File.Exists(Chemin("b", "bios/programme.exe")));
+        Assert.Contains("SetupWizardIncomplete = false", File.ReadAllText(Installe("b", "settings.ini")));
+        Assert.Equal(_contenuBios, File.ReadAllBytes(Installe("b", "bios/" + NomBios)));
+        Assert.False(File.Exists(Installe("b", "bios/programme.exe")));
     }
 
     [Fact]
@@ -98,13 +104,14 @@ public sealed class TestsBiosEmulateurs : IAsyncLifetime
         Regler("b", local);
         await InstallerAsync(serveur, "b");
 
-        Assert.Equal(local, File.ReadAllText(Chemin("b", "settings.ini")));
-        Assert.Equal(_contenuBios, File.ReadAllBytes(Chemin("b", "mes-bios/" + NomBios)));
+        Assert.Equal(local, File.ReadAllText(Installe("b", "settings.ini")));
+        Assert.Equal(_contenuBios, File.ReadAllBytes(Installe("b", "mes-bios/" + NomBios)));
 
         // Un BIOS présent n'est jamais remplacé.
+        Regler("c", "[Main]\n");
         Ecrire("c", "bios/" + NomBios, [9]);
         await InstallerAsync(serveur, "c");
-        Assert.Equal([9], File.ReadAllBytes(Chemin("c", "bios/" + NomBios)));
+        Assert.Equal([9], File.ReadAllBytes(Installe("c", "bios/" + NomBios)));
     }
 
     [Fact]

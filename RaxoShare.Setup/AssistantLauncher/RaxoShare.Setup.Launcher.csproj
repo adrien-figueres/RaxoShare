@@ -1,0 +1,29 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <AssemblyName>RaxoShare-Launcher-Setup</AssemblyName>
+    <Version>$(VersionLauncher)</Version>
+    <Product>Installation du launcher RaxoShare</Product>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <ApplicationIcon>..\Interface\Assets\raxo.ico</ApplicationIcon>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <SatelliteResourceLanguages>fr</SatelliteResourceLanguages>
+    <PublishSingleFile>true</PublishSingleFile>
+    <SelfContained>true</SelfContained>
+    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+    <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
+    <EnableCompressionInSingleFile>true</EnableCompressionInSingleFile>
+    <!-- Retire le code inutilisé : ce programme est téléchargé depuis le site, et embarqué dans le paquet du serveur. -->
+    <PublishTrimmed>true</PublishTrimmed>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\RaxoShare.Commun\RaxoShare.Commun.csproj" />
+    <ProjectReference Include="..\Interface\RaxoShare.Setup.Interface.csproj" />
+  </ItemGroup>
+  <!-- Le .msi du launcher, fourni par Construire.ps1 (-p:Msi=...). -->
+  <ItemGroup Condition="'$(Msi)' != ''">
+    <EmbeddedResource Include="$(Msi)" LogicalName="launcher.msi" />
+  </ItemGroup>
+</Project>

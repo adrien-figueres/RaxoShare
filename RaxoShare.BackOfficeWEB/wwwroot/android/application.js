@@ -417,7 +417,7 @@ function libraryPage()
                         info.hasInstaller &&
                         el('a', {
                             className: 'btn',
-                            href: '/download/launcher.msi',
+                            href: '/download/launcher',
                             textContent: 'Télécharger le launcher Windows',
                         }),
                 ),
@@ -1418,7 +1418,7 @@ function devicesPage()
                 info.hasInstaller &&
                     el('a', {
                         className: 'btn main',
-                        href: '/download/launcher.msi',
+                        href: '/download/launcher',
                         textContent: 'Télécharger le launcher Windows',
                     }),
             ),
@@ -1435,13 +1435,61 @@ const logout = guard(async () =>
     signedOut();
 });
 
-/** Vrai si le serveur propose une app plus récente. Les versions, de longueur fixe, se comparent comme du texte. */
+/**
+ * Vrai si la version proposée est plus récente. Les nombres sont comparés un par un, jamais le texte : la première
+ * release s'annonce « 01.000.01 », avec un zéro de plus que « 1.000.01 ».
+ */
+function isNewerVersion(proposee, installee)
+{
+    const nombresProposes = proposee.split('.').map(Number);
+    const nombresInstalles = installee.split('.').map(Number);
+
+    for (let position = 0; position < nombresProposes.length; position++)
+    {
+        const nombrePropose = nombresProposes[position];
+        const nombreInstalle = nombresInstalles[position] || 0;
+
+        if (nombrePropose !== nombreInstalle)
+        {
+            return nombrePropose > nombreInstalle;
+        }
+    }
+
+    return false;
+}
+
+/** Vrai si le serveur propose une app plus récente. */
 function appOutdated()
 {
     const app = navigator.userAgent.match(/RaxoShareAndroid(?:\/([\d.]+))?/);
 
+    if (!app || !info.hasAndroid)
+    {
+        return false;
+    }
+
     // Les premières apps ne donnaient pas leur version.
-    return Boolean(app && info.hasAndroid && (app[1] || '') < info.version);
+    return isNewerVersion(info.androidVersion, app[1] || '');
+}
+
+/** Versions de l'app installée et du backoffice, chacune avec son numéro. */
+function versionsCard()
+{
+    const app = navigator.userAgent.match(/RaxoShareAndroid\/([\d.]+)/);
+    let versionApp = 'inconnue';
+
+    if (app)
+    {
+        versionApp = app[1];
+    }
+
+    return el(
+        'div',
+        { className: 'panel' },
+        el('h2', { textContent: 'Versions' }),
+        el('div', { className: 'muted', textContent: `App Android : ${versionApp}` }),
+        el('div', { className: 'muted', textContent: `Backoffice : ${info.version}` }),
+    );
 }
 
 const updateCard = () =>
@@ -1449,7 +1497,7 @@ const updateCard = () =>
     el(
         'div',
         { className: 'panel' },
-        el('h2', { textContent: `RaxoShare ${info.version} est disponible` }),
+        el('h2', { textContent: `App Android ${info.androidVersion} est disponible` }),
         el('p', { className: 'muted', textContent: "Android vous demandera d'accepter l'installation." }),
         el(
             'div',
@@ -1462,7 +1510,7 @@ async function settingsPage()
 {
     if (me.guest)
     {
-        return [updateCard(), ...guestPage()];
+        return [updateCard(), ...guestPage(), versionsCard()];
     }
 
     const box = el('div', { className: 'form' });
@@ -1524,7 +1572,7 @@ async function settingsPage()
     );
 
     box.prepend(sound);
-    box.append(form, el('div', {}, btn("Changer d'utilisateur", logout)));
+    box.append(form, versionsCard(), el('div', {}, btn("Changer d'utilisateur", logout)));
     return [el('h1', { textContent: 'Réglages' }), updateCard(), box];
 }
 

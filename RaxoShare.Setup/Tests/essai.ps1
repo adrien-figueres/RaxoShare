@@ -52,7 +52,8 @@ $app = "$env:LOCALAPPDATA\Programs\RaxoShare\RaxoShare.exe"
 Set-ItemProperty HKLM:\SYSTEM\CurrentControlSet\Control\CI\Policy VerifiedAndReputablePolicyState 0 -Type DWord
 CiTool.exe --refresh -json | Out-Null
 
-# ---------- pilotage des fenêtres de l'installateur ----------
+# ---------- pilotage des fenêtres des installateurs ----------
+$fenetre = 'Installation du serveur RaxoShare'
 Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes
 $ae = [System.Windows.Automation.AutomationElement]
 $scope = [System.Windows.Automation.TreeScope]
@@ -69,7 +70,7 @@ function Find-Control($name, $seconds = 20, $type = $null)
 
     for ($i = 0; $i -lt $seconds * 2; $i++)
     {
-        $w = $ae::RootElement.FindFirst($scope::Children, (New-Object System.Windows.Automation.PropertyCondition($ae::NameProperty, 'Installation du serveur RaxoShare')))
+        $w = $ae::RootElement.FindFirst($scope::Children, (New-Object System.Windows.Automation.PropertyCondition($ae::NameProperty, $fenetre)))
 
         if ($w)
         {
@@ -244,7 +245,7 @@ Start-Process $app
 Start-Sleep 8
 Check 'ancienne version installée et ouverte' ([bool](Get-Process RaxoShare -ErrorAction SilentlyContinue))
 $old = (Get-Process RaxoShare).Id
-Start-Process "$in\RaxoShare-Setup.exe" '/SILENT' -Wait
+Check 'installation du .msi' ((Msi '/i', "$in\RaxoShare-Launcher.msi", '/passive', 'RELAUNCH=1') -eq 0)
 Start-Sleep 10
 Check 'ancien programme retiré de la liste' (-not (Test-Path 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\{6B1B5C0E-7A52-4A5D-9A0C-52C1D6E0F3A7}_is1'))
 Check 'launcher présent' (Test-Path $app)
@@ -264,23 +265,25 @@ Check 'choix retenu' (-not (Get-ItemProperty $run).RaxoShare)
 Check 'désinstallation' ((Msi '/x', "$in\RaxoShare-Launcher.msi", '/qn') -eq 0)
 Check 'programme retiré' (-not (Test-Path $app))
 
-Say '--- Assistants (captures d''écran)'
+Say '--- Launcher, installation par la fenêtre'
+$fenetre = 'Installation du launcher RaxoShare'
+Start-Process "$in\RaxoShare-Launcher-Setup.exe"
+Check 'fenêtre ouverte' ([bool](Find-Control 'Commencer' 60))
+Shot 'launcher-1'
+Click-Control 'Commencer'
+(Find-Control 'Créer un raccourci sur le bureau').GetCurrentPattern([System.Windows.Automation.TogglePattern]::Pattern).Toggle()
+Start-Sleep 1
+Shot 'launcher-2'
+Click-Control 'Continuer'
+Shot 'launcher-3'
+Click-Control 'Installer'
+Check 'installation terminée' ([bool](Find-Control 'Ouvrir RaxoShare' 120))
+Shot 'launcher-4'
+Check 'launcher présent' (Test-Path $app)
+Check 'raccourci sur le bureau' (Test-Path "$env:USERPROFILE\Desktop\RaxoShare.lnk")
+Click-Control 'Ouvrir RaxoShare'
+Start-Sleep 8
+Check 'launcher ouvert' ([bool](Get-Process RaxoShare -ErrorAction SilentlyContinue))
 
-function Wizard($file, $name)
-{
-    $p = Start-Process msiexec -ArgumentList '/i', "$in\$file" -PassThru
-    Start-Sleep 40
-    $w = New-Object -ComObject WScript.Shell
-    [void]$w.AppActivate($p.Id)
-    Start-Sleep 1
-    Shot "$name-1"
-    [System.Windows.Forms.SendKeys]::SendWait('{ENTER}')
-    Start-Sleep 3
-    Shot "$name-2"
-    Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue
-    Start-Sleep 3
-}
-
-Wizard 'RaxoShare-Launcher.msi' 'launcher'
 Say 'FIN'
-'fini' | Out-File "$outini.txt"
+'fini' | Out-File "$out\fini.txt"

@@ -116,6 +116,12 @@
     background: var(--panel2);
 }
 
+#version {
+    margin-top: -26px;
+    padding: 0 16px;
+    color: var(--mut);
+}
+
 .bo .page {
     max-width: 1280px;
     margin: 0;
@@ -513,6 +519,10 @@
 
     #who {
         margin: 0;
+    }
+
+    #version {
+        margin-top: -14px;
     }
 
     .bo .page {

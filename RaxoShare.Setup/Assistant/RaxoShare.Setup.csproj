@@ -6,7 +6,7 @@
     <Product>Installation du serveur RaxoShare</Product>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
-    <ApplicationIcon>Assets\raxo.ico</ApplicationIcon>
+    <ApplicationIcon>..\Interface\Assets\raxo.ico</ApplicationIcon>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <SatelliteResourceLanguages>fr</SatelliteResourceLanguages>
     <PublishSingleFile>true</PublishSingleFile>
@@ -16,11 +16,8 @@
     <EnableCompressionInSingleFile>true</EnableCompressionInSingleFile>
   </PropertyGroup>
   <ItemGroup>
-    <AvaloniaResource Include="Assets\**" />
-    <PackageReference Include="Avalonia" Version="12.2.2" />
-    <PackageReference Include="Avalonia.Desktop" Version="12.2.2" />
-    <PackageReference Include="Avalonia.Themes.Fluent" Version="12.2.2" />
     <ProjectReference Include="..\..\RaxoShare.Network\Client\RaxoShare.Network.Client.csproj" />
+    <ProjectReference Include="..\Interface\RaxoShare.Setup.Interface.csproj" />
   </ItemGroup>
   <!-- Le .msi du serveur, fourni par Construire.ps1 (-p:Msi=...). -->
   <ItemGroup Condition="'$(Msi)' != ''">

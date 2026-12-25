@@ -1,31 +1,77 @@
 using System.Net;
+using System.Net.Sockets;
 using System.Text.Json;
 
 namespace RaxoShare.Network.Serveur;
 
 /// <summary>
-/// Requêtes vers quelques hôtes choisis, en HTTPS. Une redirection n'est suivie que vers un hôte de la même liste.
+/// Requêtes vers quelques hôtes choisis, en HTTPS. Une redirection n'est suivie que vers un hôte de la même liste. Sans
+/// liste, tout site public est accepté, mais jamais un appareil du réseau local.
 /// </summary>
 public sealed class ClientHttpRestreint(
     string service,
-    string[] hotes,
+    string[]? hotes,
     TimeSpan rythme,
     HttpMessageHandler? gestionnaire = null
 ) : IDisposable
 {
-    readonly HttpClient _http = Creer(gestionnaire);
+    readonly HttpClient _http = Creer(gestionnaire ?? CreerGestionnaire(hotes is null));
     readonly SemaphoreSlim _tour = new(1);
     DateTime _dernier;
 
-    static HttpClient Creer(HttpMessageHandler? gestionnaireCourant)
+    static SocketsHttpHandler CreerGestionnaire(bool toutSitePublic)
     {
-        var http = new HttpClient(
-            gestionnaireCourant
-                ?? new SocketsHttpHandler { AllowAutoRedirect = false, ConnectTimeout = TimeSpan.FromSeconds(10) }
-        )
+        var gestionnaireReseau = new SocketsHttpHandler
         {
-            Timeout = Timeout.InfiniteTimeSpan,
+            AllowAutoRedirect = false,
+            ConnectTimeout = TimeSpan.FromSeconds(10),
         };
+
+        if (toutSitePublic)
+        {
+            // Un proxy se connecterait à la place du serveur, sans ce contrôle.
+            gestionnaireReseau.UseProxy = false;
+            gestionnaireReseau.ConnectCallback = OuvrirAdressePubliqueAsync;
+        }
+
+        return gestionnaireReseau;
+    }
+
+    /// <summary>
+    /// L'adresse contrôlée est celle qui sert à la connexion : un nom ne peut pas mener ailleurs entre les deux.
+    /// </summary>
+    static async ValueTask<Stream> OuvrirAdressePubliqueAsync(
+        SocketsHttpConnectionContext contexte,
+        CancellationToken annulation
+    )
+    {
+        var trouvees = await Dns.GetHostAddressesAsync(contexte.DnsEndPoint.Host, annulation);
+        var publiques = trouvees.Where(ReseauLocal.EstPublique).ToArray();
+        Socket prise;
+
+        if (publiques.Length == 0)
+        {
+            throw new RefusException("Cette adresse est sur le réseau local : elle est refusée.");
+        }
+
+        prise = new Socket(SocketType.Stream, ProtocolType.Tcp) { NoDelay = true };
+
+        try
+        {
+            await prise.ConnectAsync(publiques, contexte.DnsEndPoint.Port, annulation);
+
+            return new NetworkStream(prise, ownsSocket: true);
+        }
+        catch
+        {
+            prise.Dispose();
+            throw;
+        }
+    }
+
+    static HttpClient Creer(HttpMessageHandler gestionnaireCourant)
+    {
+        var http = new HttpClient(gestionnaireCourant) { Timeout = Timeout.InfiniteTimeSpan };
 
         http.DefaultRequestHeaders.UserAgent.ParseAdd("MediaClient/1.0");
         return http;
@@ -34,7 +80,7 @@ public sealed class ClientHttpRestreint(
     bool EstAutorise(Uri adresse) =>
         adresse.Scheme == Uri.UriSchemeHttps
         && adresse.IsDefaultPort
-        && hotes.Contains(adresse.Host, StringComparer.OrdinalIgnoreCase);
+        && (hotes is null || hotes.Contains(adresse.Host, StringComparer.OrdinalIgnoreCase));
 
     /// <summary>
     /// Lit la réponse par morceaux. Le message d'une erreur ne contient jamais l'adresse, qui peut porter une clé.
@@ -135,6 +181,10 @@ public sealed class ClientHttpRestreint(
             }
 
             throw new RefusException($"{service} renvoie en boucle.", 502);
+        }
+        catch (HttpRequestException erreur) when (erreur.InnerException is RefusException refus)
+        {
+            throw refus;
         }
         catch (Exception erreur)
             when (erreur is HttpRequestException

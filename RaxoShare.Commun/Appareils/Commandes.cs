@@ -7,6 +7,9 @@ public static class TypesCommande
     public const string Launch = "launch";
     public const string Cancel = "cancel";
 
+    /// <summary>Un envoi du backoffice attend ce PC. Ajoutée par le serveur seul : absente de All.</summary>
+    public const string Deploy = "deploy";
+
     public static readonly string[] All = [Install, Uninstall, Launch, Cancel];
 }
 

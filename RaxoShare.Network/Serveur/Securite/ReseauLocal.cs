@@ -47,6 +47,31 @@ public static class ReseauLocal
         return Private.Any(reseau => reseau.Contains(adresse)) || Cartes().Any(reseau => reseau.Contains(adresse));
     }
 
+    /// <summary>Adresses qui ne désignent aucun site d'internet, sans être celles d'un réseau local.</summary>
+    static readonly IPNetwork[] Reservees =
+    [
+        IPNetwork.Parse("0.0.0.0/8"),
+        IPNetwork.Parse("100.64.0.0/10"),
+        IPNetwork.Parse("192.0.0.0/24"),
+        IPNetwork.Parse("198.18.0.0/15"),
+        IPNetwork.Parse("224.0.0.0/3"),
+        IPNetwork.Parse("::/96"),
+        IPNetwork.Parse("64:ff9b::/96"),
+        IPNetwork.Parse("2002::/16"),
+        IPNetwork.Parse("ff00::/8"),
+    ];
+
+    /// <summary>Vrai si cette adresse peut être celle d'un site public.</summary>
+    public static bool EstPublique(IPAddress adresse)
+    {
+        if (adresse.IsIPv4MappedToIPv6)
+        {
+            adresse = adresse.MapToIPv4();
+        }
+
+        return !Contains(adresse) && !Reservees.Any(reseau => reseau.Contains(adresse));
+    }
+
     static List<IPNetwork> Cartes()
     {
         var cartes = _cartes;

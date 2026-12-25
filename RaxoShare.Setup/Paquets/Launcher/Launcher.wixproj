@@ -3,7 +3,7 @@
     <OutputName>RaxoShare-Launcher</OutputName>
     <InstallerPlatform>x64</InstallerPlatform>
     <Cultures>fr-FR,en-US</Cultures>
-    <DefineConstants>Version=$(Version);Publie=$(Publie)</DefineConstants>
+    <DefineConstants>Version=$(VersionLauncher);Publie=$(Publie)</DefineConstants>
     <DefaultCompressionLevel>high</DefaultCompressionLevel>
     <DebugType>none</DebugType>
     <!-- ICE38, 64 et 91 visent les installations partagées ; celle-ci est propre à un utilisateur. ICE61 : même version permise. -->

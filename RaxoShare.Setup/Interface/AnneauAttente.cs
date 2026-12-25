@@ -3,7 +3,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Media;
 
-namespace RaxoShare.Setup;
+namespace RaxoShare.Setup.Interface;
 
 /// <summary>Anneau qui tourne pendant une étape.</summary>
 sealed class AnneauAttente : Control

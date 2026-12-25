@@ -78,6 +78,9 @@ sealed class Bureau : UserControl
 
     readonly SolidColorBrush _pointEnLigne = new(Colors.Gray);
     readonly Border _bandeau;
+    readonly BandeauMiseAJour _bandeauMiseAJour;
+    readonly Panel _racine = new();
+    EcranMiseAJour? _miseAJour;
     readonly TextBlock _texteBandeau = Ui.Text("", 16, Ui.Deep, true);
 
     readonly Panel _superposition = new()
@@ -193,7 +196,7 @@ sealed class Bureau : UserControl
             {
                 EntreeDeMenu("Plein écran", BasculerPleinEcran),
                 EntreeDeMenu("Changer d'utilisateur", SwitchUser),
-                EntreeDeMenu("Réduire", () => _fenetre.Hide()),
+                EntreeDeMenu("Réduire", _fenetre.HideToTray),
                 EntreeDeMenu("Quitter RaxoShare", _fenetre.QuitApp),
             },
         };
@@ -256,7 +259,13 @@ sealed class Bureau : UserControl
 
         _superposition.PointerPressed += (_, _) => _superposition.IsVisible = false;
 
-        Content = new Panel { Children = { _mur, cadre, _bandeau, _superposition } };
+        _bandeauMiseAJour = new(InstallUpdate, Session.PostponeUpdate);
+        DockPanel.SetDock(_bandeauMiseAJour, Avalonia.Controls.Dock.Top);
+
+        var ecran = new Panel { Children = { _mur, cadre, _bandeau, _superposition }, ClipToBounds = true };
+
+        _racine.Children.Add(new DockPanel { Children = { _bandeauMiseAJour, ecran } });
+        Content = _racine;
 
         _page = debut?.Invoke(this) ?? new PageAccueil(this);
         _contenu.Content = _page;
@@ -406,11 +415,18 @@ sealed class Bureau : UserControl
         Session.Notice -= Notify;
         Session.Revoked -= SurRevocation;
         _minuterieBandeau.Stop();
+
+        if (_miseAJour is not null)
+        {
+            _miseAJour.Closed -= FermerMiseAJour;
+            _miseAJour.Cancel();
+        }
     }
 
     void Actualiser()
     {
-        if (_remplace)
+        // Une mise à jour en cours garde son écran : le bureau attend dessous.
+        if (_remplace || _miseAJour is not null)
         {
             return;
         }
@@ -423,6 +439,7 @@ sealed class Bureau : UserControl
             return;
         }
 
+        _bandeauMiseAJour.Update(Session);
         _horloge.Text = DateTime.Now.ToString("HH:mm");
         var enLigne = Session.Community?.Online.Count ?? 0;
 
@@ -544,6 +561,7 @@ sealed class Bureau : UserControl
                 TypesNouveaute.Game => "store",
                 TypesNouveaute.Forum => "community",
                 TypesNouveaute.Install => "library",
+                TypesNouveaute.Deployment => "library",
                 TypesNouveaute.Update => "settings",
                 _ => "home",
             }
@@ -560,6 +578,7 @@ sealed class Bureau : UserControl
             TypesNouveaute.Game or TypesNouveaute.Install => new PageJeu(this, id),
             TypesNouveaute.Forum => new PageSujet(this, id),
             TypesNouveaute.News => new PageArticle(this, id),
+            TypesNouveaute.Deployment => new PageEnvois(this),
             _ => null,
         };
 
@@ -569,17 +588,23 @@ sealed class Bureau : UserControl
         }
     }
 
-    /// <summary>Annonce dans la fenêtre, sauf ce que la page en cours montre déjà.</summary>
-    public void Announce(Nouveaute nouveaute)
+    /// <summary>Vrai si la page en cours montre déjà cette nouveauté.</summary>
+    public bool AlreadyShows(Nouveaute nouveaute)
     {
-        var dejaVisible = nouveaute.Kind switch
+        return nouveaute.Kind switch
         {
             TypesNouveaute.Message => _page is PageMessages or PageConversation,
             TypesNouveaute.Forum => _page.Section == "community",
-            _ => nouveaute.Failed, // les échecs sont signalés par Actualiser
+            TypesNouveaute.Deployment => _page is PageEnvois,
+            TypesNouveaute.Update => _bandeauMiseAJour.IsVisible || _miseAJour is not null,
+            _ => false,
         };
+    }
 
-        if (!dejaVisible)
+    /// <summary>Annonce dans la fenêtre ; les échecs y sont déjà signalés par Actualiser.</summary>
+    public void Announce(Nouveaute nouveaute)
+    {
+        if (!nouveaute.Failed)
         {
             Notify($"{nouveaute.Title} : {nouveaute.Text}");
         }
@@ -616,6 +641,12 @@ sealed class Bureau : UserControl
         {
             BasculerPleinEcran();
             return true;
+        }
+
+        if (_miseAJour is not null)
+        {
+            // Le bureau est recouvert : ses raccourcis attendent.
+            return evenement.Key == Key.Escape;
         }
 
         if (
@@ -877,10 +908,29 @@ sealed class Bureau : UserControl
             }
         });
 
-    public void InstallUpdate() =>
-        Run(async () =>
+    /// <summary>Ouvre l'écran de mise à jour, qui commence aussitôt le téléchargement.</summary>
+    public void InstallUpdate()
+    {
+        if (_miseAJour is not null)
         {
-            Notify("Téléchargement de la mise à jour…");
-            await _fenetre.InstallUpdateAsync(Session);
-        });
+            return;
+        }
+
+        _miseAJour = new EcranMiseAJour(_fenetre, Session);
+        _miseAJour.Closed += FermerMiseAJour;
+        _racine.Children.Add(_miseAJour);
+        _miseAJour.Start();
+    }
+
+    void FermerMiseAJour()
+    {
+        if (_miseAJour is null)
+        {
+            return;
+        }
+
+        _racine.Children.Remove(_miseAJour);
+        _miseAJour = null;
+        Actualiser();
+    }
 }

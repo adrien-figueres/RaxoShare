@@ -2,6 +2,7 @@ using Avalonia.Controls;
 using Avalonia.Layout;
 using Avalonia.Media;
 using RaxoShare.Commun;
+using RaxoShare.Network.Client;
 
 namespace RaxoShare.LauncherClient;
 
@@ -126,6 +127,60 @@ abstract class Page : UserControl
             note is null && actif ? Ui.Ok : Ui.Mut,
             () => Shell.Go(new PageJeu(Shell, jeu.Id))
         );
+    }
+
+    /// <summary>Jeu d'une boutique liée : le lance, ou ouvre la boutique pour l'installer.</summary>
+    protected VignetteJeu StoreTile(JeuExterne jeu)
+    {
+        var note = "Non installé";
+        var couleur = Ui.Mut;
+
+        if (SessionLauncher.Libraries.IsInstalled(jeu))
+        {
+            note = "Installé";
+            couleur = Ui.Ok;
+        }
+        else if (jeu.Seconds > 0)
+        {
+            note = Ui.Time(jeu.Seconds) + " de jeu";
+        }
+
+        var boite = new Boite3D(Boitier.For(null), LauncherClient.VignetteJeu.U, jeu.Title, S.StoreCover(jeu), null, null);
+
+        return new VignetteJeu(boite, jeu.Title, note, couleur, () => OuvrirJeuExterne(jeu));
+    }
+
+    void OuvrirJeuExterne(JeuExterne jeu) =>
+        Shell.Run(() =>
+        {
+            var bibliotheques = SessionLauncher.Libraries;
+
+            bibliotheques.Open(jeu);
+
+            if (bibliotheques.IsInstalled(jeu))
+            {
+                Shell.Notify($"Lancement de {jeu.Title}…");
+            }
+            else
+            {
+                Shell.Notify($"{bibliotheques.Store(jeu.Store).ClientName} s'ouvre pour installer {jeu.Title}.");
+            }
+
+            return Task.CompletedTask;
+        });
+
+    /// <summary>À appeler dans Tick par les pages qui montrent les jeux des boutiques liées.</summary>
+    protected static async void ActualiserBoutiques()
+    {
+        try
+        {
+            await SessionLauncher.Libraries.ScanAsync();
+            await SessionLauncher.Libraries.RefreshAsync(false);
+        }
+        catch (Exception erreur) when (erreur is IOException or UnauthorizedAccessException)
+        {
+            // Disque plein ou fichier occupé : nouvel essai au prochain passage.
+        }
     }
 
     protected Control WideTile(InfosJeu jeu, string? note = null) =>

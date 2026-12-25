@@ -1,6 +1,6 @@
 'use strict';
 
-/* Backoffice, page API Externe : services de visuels, émulateurs installés par le serveur, RetroAchievements et LEDBlinky. */
+/* Backoffice, page API Externe : services de visuels, RetroAchievements et LEDBlinky. */
 const PLAYERS = [
     ['', 'Aucun, téléchargement seulement'],
     ['dosbox', 'DOSBox, pour les jeux MS-DOS'],
@@ -12,106 +12,12 @@ const outside = (href, text) =>
 
 async function externalPage()
 {
-    const [tools, retro, shares, visuals] = await Promise.all([
-        api('/admin/tools'),
+    const [retro, visuals] = await Promise.all([
         api('/admin/retro'),
-        api('/admin/shares'),
         visualsParts(),
     ]);
 
     const badge = (on, text) => el('span', { className: on ? 'on' : 'muted', textContent: text });
-
-    const tool = (t) =>
-    {
-        const i = t.installed;
-        const used = shares.filter((s) => s.player === t.id);
-        const old = i && t.latest && t.latest !== i.version;
-
-        return el(
-            'section',
-            { className: 'service' },
-            el(
-                'header',
-                {},
-                el('h2', { textContent: t.name }),
-                badge(i, i ? `Version ${i.version}` : 'Non installé'),
-            ),
-            el('p', { textContent: t.description }),
-            el(
-                'p',
-                {},
-                'Source : ',
-                outside(t.source, t.source.replace('https://', '')),
-                ', le dépôt officiel. Le fichier est refusé si son empreinte ne correspond pas à celle publiée.',
-            ),
-            t.running &&
-                el(
-                    'div',
-                    { className: 'envoi' },
-                    el('strong', { textContent: t.step + '…' }),
-                    el('progress', {
-                        max: 100,
-                        ...(t.percent > 0 && { value: t.percent }),
-                        ariaLabel: t.step,
-                    }),
-                ),
-            t.error && el('p', { className: 'error', textContent: t.error }),
-            i &&
-                !t.running &&
-                el('p', {
-                    textContent: used.length
-                        ? `Utilisé par : ${used.map((s) => s.name).join(', ')}.`
-                        : `Aucun dossier ne l'utilise. Dans un dossier partagé de jeux, choisissez ${t.name} comme émulateur.`,
-                }),
-            el(
-                'div',
-                { className: 'actions' },
-                founder() &&
-                    (t.running
-                        ? btn(
-                            'Interrompre',
-                            act('Interruption demandée.', () => api(`/admin/tools/${t.id}/cancel`, 'POST')),
-                        )
-                        : (!i || old) &&
-                          btn(
-                              i ? `Passer à la version ${t.latest}` : 'Installer',
-                              act('Installation lancée.', () => api(`/admin/tools/${t.id}/install`, 'POST')),
-                              true,
-                          )),
-                i &&
-                    !t.running &&
-                    !old &&
-                    btn(
-                        'Chercher une nouvelle version',
-                        guard(async () =>
-                        {
-                            const x = (await api(`/admin/tools/${t.id}/check`, 'POST')).find(
-                                (x) => x.id === t.id,
-                            );
-
-                            toast(
-                                x.latest === x.installed.version
-                                    ? 'Vous avez la dernière version.'
-                                    : `La version ${x.latest} est disponible.`,
-                            );
-
-                            await route(true);
-                        }),
-                    ),
-                i &&
-                    !t.running &&
-                    founder() &&
-                    btn(
-                        'Retirer',
-                        act(
-                            `${t.name} est retiré.`,
-                            () => api('/admin/tools/' + t.id, 'DELETE'),
-                            `Retirer ${t.name} du serveur ? Les jeux des dossiers partagés restent en place, mais ne pourront plus être copiés pour jouer.`,
-                        ),
-                    ),
-            ),
-        );
-    };
 
     const user = el('input', { value: retro.user || '', maxLength: 40, required: true, autocomplete: 'off' });
 
@@ -177,7 +83,7 @@ async function externalPage()
         [user, key].forEach((x) => (x.disabled = true));
     }
 
-    if (visuals.running || tools.some((t) => t.running))
+    if (visuals.running)
     {
         setTimeout(() =>
         {
@@ -197,7 +103,7 @@ async function externalPage()
         el('p', {
             className: 'muted',
             textContent:
-                "Les services extérieurs que RaxoShare peut utiliser. Rien n'est contacté tant que vous ne l'avez pas connecté ou installé ici.",
+                "Les services extérieurs que RaxoShare peut utiliser. Rien n'est contacté tant que vous ne l'avez pas connecté ici.",
         }),
         locked(),
         el(
@@ -215,17 +121,18 @@ async function externalPage()
         el(
             'section',
             {},
-            el('h2', { textContent: 'Émulateurs, succès et éclairage' }),
-            el('p', {
-                className: 'muted',
-                textContent:
-                    'Chaque programme vient de sa source officielle. Le serveur ne fournit aucun jeu : il fait tourner ceux que vous mettez dans vos dossiers.',
-            }),
+            el('h2', { textContent: 'Succès et éclairage' }),
+            el(
+                'p',
+                { className: 'muted' },
+                'Les émulateurs, DOSBox et MAME compris, ont maintenant ',
+                el('a', { href: '#/emulateurs', textContent: 'leur propre page' }),
+                '.',
+            ),
         ),
         el(
             'div',
             { className: 'deux' },
-            tools.map(tool),
             ra,
             el(
                 'section',

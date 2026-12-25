@@ -113,12 +113,18 @@ public sealed class InstallateurMiseAJour(
             throw new RefusException("Le disque de Windows est presque plein.");
         }
 
-        LanceurInstallation.Write("Téléchargement", "");
+        EcrireTelechargement(0);
         Directory.CreateDirectory(Dossier);
-        await releases.DownloadAsync(publiee, paquet, arret);
+        await releases.DownloadAsync(publiee, paquet, arret, EcrireTelechargement);
 
         LanceurInstallation.Write("Installation", "");
         LancerWindowsInstaller(paquet);
+    }
+
+    [SupportedOSPlatform("windows")]
+    static void EcrireTelechargement(int pourcentage)
+    {
+        LanceurInstallation.Write("Téléchargement", "", pourcentage);
     }
 
     static void Nettoyer()

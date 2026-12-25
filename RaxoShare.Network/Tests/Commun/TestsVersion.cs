@@ -5,10 +5,10 @@ namespace RaxoShare.Network.Tests;
 public class TestsVersion
 {
     [Theory]
-    [InlineData("0.17.1", "00.017.01")]
-    [InlineData("1.0.1", "01.000.01")]
-    [InlineData("1.1.1", "01.001.01")]
-    [InlineData("99.255.99", "99.255.99")]
+    [InlineData("0.17.1", "0.017.01")]
+    [InlineData("1.0.1", "1.000.01")]
+    [InlineData("1.1.1", "1.001.01")]
+    [InlineData("9.255.99", "9.255.99")]
     public void LaVersionAfficheeRemplitSesChiffresEtResteComparable(string numero, string attendu)
     {
         var version = Version.Parse(numero);

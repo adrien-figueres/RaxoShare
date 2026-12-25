@@ -602,7 +602,7 @@ public sealed class GestionnaireRepertoires
         if (emulateur is null)
         {
             throw new RefusException(
-                "L'émulateur de ce dossier n'est pas installé sur le serveur. Un fondateur peut l'installer dans le backoffice, page API Externe.",
+                "L'émulateur de ce dossier n'est pas installé sur le serveur. Un fondateur peut l'installer dans le backoffice, page Émulateurs.",
                 409
             );
         }

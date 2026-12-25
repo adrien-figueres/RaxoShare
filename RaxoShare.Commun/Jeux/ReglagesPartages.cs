@@ -11,4 +11,5 @@ public record DemandeReglagesEmulateur(List<FichierReglages> Files, List<BiosPar
 
 public record ReglagesEmulateur(DateTimeOffset Date, List<FichierReglages> Files, List<BiosPartage>? Bios = null);
 
-public record InfosReglagesEmulateur(string Id, DateTimeOffset Date);
+/// <summary>Library : réglages lus dans l'émulateur portable du serveur, sans partage d'un administrateur.</summary>
+public record InfosReglagesEmulateur(string Id, DateTimeOffset Date, bool Library = false);

@@ -1,0 +1,159 @@
+/* Mise à jour du serveur : bandeau en haut de l'écran et fenêtre de progression. */
+.bo #shell {
+    grid-template-rows: auto minmax(0, 1fr);
+}
+
+.bo aside {
+    grid-column: 1;
+    grid-row: 1 / span 2;
+}
+
+.bo main {
+    grid-column: 2;
+    grid-row: 2;
+}
+
+#bandeau-maj {
+    position: sticky;
+    top: 0;
+    z-index: 5;
+    grid-column: 2;
+    grid-row: 1;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px 24px;
+    padding: 14px var(--pad);
+    background: var(--solid);
+    border-bottom: 3px solid var(--acc);
+    box-shadow: 0 12px 34px rgb(0 0 0 / 0.3);
+}
+
+#bandeau-maj[hidden] {
+    display: none;
+}
+
+#bandeau-maj strong,
+#bandeau-maj small {
+    display: block;
+}
+
+#bandeau-maj strong {
+    font-size: 17px;
+}
+
+#bandeau-maj small {
+    color: var(--mut);
+}
+
+.maj {
+    text-align: center;
+}
+
+.maj .actions {
+    justify-content: center;
+}
+
+.maj .pourcentage {
+    display: block;
+    margin-top: 18px;
+    font: 600 46px/1.2 var(--display);
+}
+
+.maj .pourcentage:empty {
+    display: none;
+}
+
+.jauge {
+    position: relative;
+    height: 18px;
+    margin-top: 18px;
+    border-radius: 9px;
+    overflow: hidden;
+    background: rgb(0 0 0 / 0.3);
+}
+
+.jauge i {
+    position: absolute;
+    inset: 0 auto 0 0;
+    width: 0;
+    border-radius: 9px;
+    background: linear-gradient(90deg, var(--acc), var(--sun));
+    transition: width 0.8s var(--smooth);
+}
+
+.jauge.attente i {
+    width: 35%;
+    transition: none;
+    animation: va-et-vient 1.8s ease-in-out infinite alternate;
+}
+
+@keyframes va-et-vient {
+    from {
+        left: 0;
+    }
+
+    to {
+        left: 65%;
+    }
+}
+
+.etapes-maj {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 8px 24px;
+    margin: 20px 0 0;
+    padding: 0;
+    list-style: none;
+    color: var(--mut);
+}
+
+.etapes-maj .active {
+    color: var(--ink);
+    font-weight: 800;
+}
+
+.etapes-maj .faite {
+    color: var(--ok);
+}
+
+.etapes-maj .faite::before {
+    content: '✓ ';
+}
+
+.maj .conseil {
+    font-size: 14px;
+}
+
+.pastille-maj {
+    display: grid;
+    place-items: center;
+    width: 76px;
+    height: 76px;
+    margin: 0 auto 18px;
+    border-radius: 50%;
+    background: var(--ok);
+    color: #0d3a24;
+    animation: pop 0.5s var(--bounce);
+}
+
+.pastille-maj svg.ico {
+    width: 40px;
+    height: 40px;
+    stroke-width: 3;
+}
+
+@media (max-width: 1000px) {
+    .bo #shell {
+        grid-template-rows: none;
+    }
+
+    .bo aside,
+    .bo main,
+    #bandeau-maj {
+        grid-column: 1;
+        grid-row: auto;
+    }
+}

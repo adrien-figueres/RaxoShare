@@ -13,7 +13,7 @@ sealed class PageReglages(Bureau bureau) : Page(bureau)
     public override string Section => "settings";
 
     protected override string Key() =>
-        $"{S.Me?.Id}|{S.Me?.Role}|{S.UpdateAvailable}|{_admin?.GetHashCode()}|{_machines}";
+        $"{S.Me?.Id}|{S.Me?.Role}|{S.UpdateAvailable}|{S.Info?.Version}|{_admin?.GetHashCode()}|{_machines}";
 
     List<InfosAppareil>? _appareils;
     string _machines = "";
@@ -93,7 +93,13 @@ sealed class PageReglages(Bureau bureau) : Page(bureau)
         corps.MinWidth = 620;
         corps.MaxWidth = 860;
         corps.HorizontalAlignment = HorizontalAlignment.Left;
-        var version = VersionRaxo.Of(typeof(PageReglages).Assembly);
+        var versionLauncher = VersionRaxo.Of(typeof(PageReglages).Assembly);
+        var versionBackoffice = "inconnue, serveur injoignable";
+
+        if (S.Info is not null)
+        {
+            versionBackoffice = S.Info.Version;
+        }
 
         if (S.UpdateAvailable)
         {
@@ -101,7 +107,7 @@ sealed class PageReglages(Bureau bureau) : Page(bureau)
                 Ui.Card(
                     Ui.Column(
                         18,
-                        Ui.Title($"RaxoShare {S.Info!.Version} est disponible"),
+                        Ui.Title($"Launcher {S.Info!.LauncherVersion} est disponible"),
                         Ui.Text("Le launcher se ferme pendant l'installation.", 16, Ui.Mut),
                         Ui.Row(0, Ui.Button("Mettre à jour", Shell.InstallUpdate, true))
                     )
@@ -139,7 +145,7 @@ sealed class PageReglages(Bureau bureau) : Page(bureau)
                     [
                         Ui.Title("Notifications"),
                         Ui.Text(
-                            "Affichées par Windows quand RaxoShare est fermé, réduit ou derrière une autre fenêtre.",
+                            "Affichées par Windows, ou dans RaxoShare quand il est en plein écran.",
                             16,
                             Ui.Mut
                         ),
@@ -164,11 +170,41 @@ sealed class PageReglages(Bureau bureau) : Page(bureau)
                     16,
                     Ui.Title("Ce PC"),
                     Ui.Text($"Connecté à {S.Settings.Server}", 16),
-                    Ui.Text($"Launcher {version}", 16, Ui.Mut),
+                    Ui.Text($"Version du launcher : {versionLauncher}", 16, Ui.Mut),
+                    Ui.Text($"Version du backoffice : {versionBackoffice}", 16, Ui.Mut),
                     Ui.Switch("Installer les mises à jour automatiquement", S.Settings.AutoUpdate, valeur =>
                         S.Save(S.Settings with { AutoUpdate = valeur })
                     ),
                     Ui.Text("Seulement quand la fenêtre est fermée et qu'aucun jeu ne tourne.", 13, Ui.Mut)
+                )
+            )
+        );
+
+        corps.Children.Add(
+            Ui.Card(
+                Ui.Column(
+                    16,
+                    Ui.Title("Reçus du serveur"),
+                    Ui.Text(
+                        "Les fondateurs du serveur peuvent envoyer sur ce PC des logiciels déjà configurés, des fichiers et des réglages. Un logiciel reçu n'est jamais lancé sans vous.",
+                        16,
+                        Ui.Mut
+                    ),
+                    Ui.Switch("Recevoir sans me demander", S.Settings.AcceptDeployments, valeur =>
+                        S.Save(S.Settings with { AcceptDeployments = valeur })
+                    ),
+                    Ui.Row(0, Ui.Button("Voir ce que j'ai reçu", () => Shell.Go(new PageEnvois(Shell))))
+                )
+            )
+        );
+
+        corps.Children.Add(
+            Ui.Card(
+                Ui.Column(
+                    16,
+                    Ui.Title("Mes comptes de jeux"),
+                    Ui.Text("Vos jeux Steam, GOG et Epic Games dans votre bibliothèque, sur ce PC.", 16, Ui.Mut),
+                    Ui.Row(0, Ui.Button("Gérer mes comptes de jeux", () => Shell.Go(new PageComptesJeux(Shell))))
                 )
             )
         );

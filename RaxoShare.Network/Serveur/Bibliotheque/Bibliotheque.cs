@@ -9,7 +9,9 @@ public sealed partial class Bibliotheque(
     ConfigurationServeur config,
     ILogger<Bibliotheque> journal,
     MagasinVisuels? media = null,
-    DossierJeuxPc? dossierCourant = null
+    DossierJeuxPc? dossierCourant = null,
+    GestionnaireEmulateurs? outils = null,
+    CatalogueEmulateurs? telecharges = null
 )
 {
     /// <summary>
@@ -74,6 +76,9 @@ public sealed partial class Bibliotheque(
         /// dossiers.
         /// </summary>
         public HashSet<string> CheminsMasques { get; init; } = [];
+
+        /// <summary>Dossier et programme de chaque émulateur, pour y reconnaître les fichiers personnels.</summary>
+        public List<(string Dossier, string Programme)> DossiersEmulateurs { get; init; } = [];
     }
 
     readonly Lock _verrou = new();
@@ -161,10 +166,32 @@ public sealed partial class Bibliotheque(
         }
     }
 
-    /// <summary>Vrai si ce chemin appartient à un jeu ou à un émulateur masqué dans le backoffice.</summary>
+    /// <summary>
+    /// Vrai si ce chemin appartient à un jeu ou à un émulateur masqué dans le backoffice, ou aux données personnelles
+    /// d'un émulateur.
+    /// </summary>
     public bool EstMasque(string chemin)
     {
-        var masques = LireCheminsMasques();
+        var instantane = LireInstantane();
+
+        if (instantane is null)
+        {
+            return false;
+        }
+
+        foreach (var (dossier, programme) in instantane.DossiersEmulateurs)
+        {
+            if (
+                ConfigurationServeur.Under(dossier, chemin) is { } relatif
+                && relatif != "."
+                && FichiersPersonnels.Contains(programme, relatif)
+            )
+            {
+                return true;
+            }
+        }
+
+        var masques = instantane.CheminsMasques;
 
         if (masques.Count == 0)
         {
@@ -186,21 +213,21 @@ public sealed partial class Bibliotheque(
         return false;
     }
 
-    HashSet<string> LireCheminsMasques()
+    Snapshot? LireInstantane()
     {
         if (_instantane is { } connu)
         {
-            return connu.CheminsMasques;
+            return connu;
         }
 
         try
         {
-            return Get().CheminsMasques;
+            return Get();
         }
         catch (Exception erreur)
             when (erreur is RefusException or IOException or UnauthorizedAccessException or System.Xml.XmlException)
         {
-            return []; // aucune fiche LaunchBox : il n'y a pas non plus de jeu à masquer
+            return null; // aucune fiche LaunchBox : il n'y a pas non plus de jeu à masquer
         }
     }
 
@@ -251,6 +278,7 @@ public sealed partial class Bibliotheque(
         }
 
         dossierCourant?.Get(); // relance le parcours s'il date
+        telecharges?.Installed(); // relit les fiches si le dossier des émulateurs a changé
 
         var datesDesFiches = Directory
             .EnumerateFiles(dossierConsoles, "*.xml")
@@ -262,6 +290,7 @@ public sealed partial class Bibliotheque(
         {
             media?.Version.ToString(),
             dossierCourant?.Version.ToString(),
+            telecharges?.Version.ToString(),
             config.Current.FlatGames.ToString(),
         };
 
@@ -504,6 +533,32 @@ public sealed partial class Bibliotheque(
         }
 
         return [.. fichiers.Values];
+    }
+
+    /// <summary>
+    /// Parent, BIOS et puces d'un jeu MAME, rangés à côté de lui. Rien si la liste des jeux de MAME n'est pas installée.
+    /// </summary>
+    List<FileInfo> FichiersNecessairesMame(FileInfo principal)
+    {
+        var fichiers = new List<FileInfo>();
+        var jeu = outils?.Arcade(principal.Name);
+
+        if (jeu is null)
+        {
+            return fichiers;
+        }
+
+        foreach (var fichier in principal.Directory!.EnumerateFiles())
+        {
+            var ensemble = Path.GetFileNameWithoutExtension(fichier.Name).ToLowerInvariant();
+
+            if (jeu.Needs.Contains(ensemble))
+            {
+                fichiers.Add(fichier);
+            }
+        }
+
+        return fichiers;
     }
 
     public static string MediaKey(string titre) => BadChars().Replace(titre, "_").Trim().ToLowerInvariant();

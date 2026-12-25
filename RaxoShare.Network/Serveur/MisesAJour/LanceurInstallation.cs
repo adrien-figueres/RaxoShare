@@ -81,17 +81,32 @@ public sealed class LanceurInstallation : ILanceurInstallation
             ecriture = moment;
         }
 
-        return new(cle.GetValue("Step") as string ?? "", cle.GetValue("Error") as string ?? "", ecriture);
+        return new(
+            cle.GetValue("Step") as string ?? "",
+            cle.GetValue("Error") as string ?? "",
+            ecriture,
+            cle.GetValue("Progress") as int?
+        );
     }
 
-    /// <summary>Utilisé par le service d'installation.</summary>
+    /// <summary>Utilisé par le service d'installation. Pourcentage : avancement de l'étape, s'il est connu.</summary>
     [SupportedOSPlatform("windows")]
-    public static void Write(string etape, string erreur)
+    public static void Write(string etape, string erreur, int? pourcentage = null)
     {
         using var cle = Registry.LocalMachine.CreateSubKey(Cle);
 
         cle.SetValue("Step", etape);
         cle.SetValue("Error", erreur);
+
+        if (pourcentage is null)
+        {
+            cle.DeleteValue("Progress", false);
+        }
+        else
+        {
+            cle.SetValue("Progress", pourcentage.Value, RegistryValueKind.DWord);
+        }
+
         cle.SetValue("Written", DateTimeOffset.UtcNow.ToString("O", CultureInfo.InvariantCulture));
     }
 }

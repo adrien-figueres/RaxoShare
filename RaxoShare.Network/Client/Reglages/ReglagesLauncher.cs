@@ -31,6 +31,11 @@ public sealed record ReglagesLauncher(
     /// <summary>Installer les nouvelles versions quand la fenêtre est fermée et qu'aucun jeu ne tourne.</summary>
     public bool AutoUpdate { get; init; } = true;
 
+    /// <summary>
+    /// Recevoir sans question les logiciels, fichiers et réglages envoyés par les fondateurs du serveur.
+    /// </summary>
+    public bool AcceptDeployments { get; init; } = true;
+
     /// <summary>Dernière version installée d'office : en cas d'échec, elle n'est pas retentée en boucle.</summary>
     public string? AutoUpdateTried { get; init; }
 

@@ -142,7 +142,7 @@ public class TestsBackoffice(ServeurEssai essai) : IClassFixture<ServeurEssai>
             BaseAddress = essai.Address,
         };
 
-        Assert.Contains("launcher.msi", await http.GetStringAsync("/"));
+        Assert.Contains("/download/launcher\"", await http.GetStringAsync("/"));
         Assert.Equal(HttpStatusCode.OK, (await http.GetAsync("/admin.html")).StatusCode);
         Assert.Equal(HttpStatusCode.Redirect, (await http.GetAsync("/app.html")).StatusCode);
 

@@ -105,7 +105,9 @@ public static class RoutesAdministration
                 services.GetRequiredService<ServiceDomaine>().Status.Error,
                 administration.Users.First(membre => membre.Id == sessionDe(contexte).UserId).Login,
                 miseAJour.Available,
-                miseAJour.Error
+                miseAJour.Error,
+                miseAJour.CanInstall,
+                miseAJour.Running
             );
         });
 
@@ -435,6 +437,7 @@ public static class RoutesAdministration
         admin.MapGet("/updates", (HttpContext contexte) =>
         {
             depot.Require(sessionDe(contexte), Roles.Admin);
+            misesAJour.DetectFailure();
             return misesAJour.Status;
         });
 

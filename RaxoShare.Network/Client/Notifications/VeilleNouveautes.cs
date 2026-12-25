@@ -229,7 +229,7 @@ public sealed class VeilleNouveautes
         [
             new(
                 TypesNouveaute.Update,
-                $"RaxoShare {version} est disponible",
+                $"Launcher RaxoShare {version} est disponible",
                 "Ouvrez les réglages pour l'installer."
             ),
         ];

@@ -23,8 +23,8 @@ public sealed partial class ReleasesGitHub(HttpMessageHandler? gestionnaire = nu
 
     readonly ClientHttpRestreint _http = new("GitHub", Hotes, TimeSpan.FromMilliseconds(200), gestionnaire);
 
-    /// <summary>Étiquette posée par Publier.ps1 : « v01.000.02 ».</summary>
-    [GeneratedRegex(@"^v([0-9]{2}\.[0-9]{3}\.[0-9]{2})\z")]
+    /// <summary>Étiquette posée par Publier.ps1 : « v1.000.02 ». La première release, « v01.000.01 », a un zéro de plus.</summary>
+    [GeneratedRegex(@"^v(0?[0-9]\.[0-9]{3}\.[0-9]{2})\z")]
     private static partial Regex Etiquette();
 
     [GeneratedRegex(@"^sha256:([0-9a-fA-F]{64})\z")]
@@ -105,10 +105,19 @@ public sealed partial class ReleasesGitHub(HttpMessageHandler? gestionnaire = nu
         throw new RefusException($"GitHub ne donne pas l'empreinte de {NomPaquet} : mise à jour refusée.", 502);
     }
 
-    /// <summary>Télécharge le paquet. Un fichier incomplet ou modifié est effacé.</summary>
-    public async Task DownloadAsync(VersionPubliee version, string destination, CancellationToken annulation)
+    /// <summary>
+    /// Télécharge le paquet. Un fichier incomplet ou modifié est effacé. L'avancement, en pourcentage, n'est donné que
+    /// lorsqu'il change.
+    /// </summary>
+    public async Task DownloadAsync(
+        VersionPubliee version,
+        string destination,
+        CancellationToken annulation,
+        Action<int>? avancement = null
+    )
     {
         var correct = false;
+        var pourcentageAnnonce = 0;
         using var empreinte = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
 
         if (version.Taille is <= 0 or > TailleMaximale)
@@ -123,10 +132,18 @@ public sealed partial class ReleasesGitHub(HttpMessageHandler? gestionnaire = nu
                 await _http.ReadAsync(
                     version.Adresse,
                     version.Taille,
-                    async (octets, _) =>
+                    async (octets, recus) =>
                     {
+                        var pourcentage = (int)(recus * 100 / version.Taille);
+
                         await sortie.WriteAsync(octets, annulation);
                         empreinte.AppendData(octets.Span);
+
+                        if (pourcentage > pourcentageAnnonce)
+                        {
+                            pourcentageAnnonce = pourcentage;
+                            avancement?.Invoke(pourcentage);
+                        }
                     },
                     annulation
                 );

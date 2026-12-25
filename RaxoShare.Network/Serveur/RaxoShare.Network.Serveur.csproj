@@ -8,6 +8,8 @@
 
   <ItemGroup>
     <PackageReference Include="Microsoft.Extensions.Hosting.WindowsServices" Version="10.0.0" />
+    <!-- Ouvre les paquets .7z des émulateurs (licence MIT). La 1.0.0 relit un .7z depuis le début pour chaque fichier : ouvrir RetroArch y prend plus de dix minutes. -->
+    <PackageReference Include="SharpCompress" Version="0.50.12" />
     <PackageReference Include="SkiaSharp" Version="3.119.4" />
     <PackageReference Include="SkiaSharp.NativeAssets.Linux.NoDependencies" Version="3.119.4" />
   </ItemGroup>
@@ -15,6 +17,12 @@
   <ItemGroup>
     <!-- Police des jaquettes dessinées (licence OFL, voir RaxoShare.BackOfficeWEB/wwwroot/commun/polices). -->
     <EmbeddedResource Include="Assets\Fredoka-SemiBold.ttf" LogicalName="Fredoka-SemiBold.ttf" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Versions des installateurs que ce serveur propose en téléchargement (ApplicationServeur.cs). -->
+    <AssemblyMetadata Include="VersionLauncher" Value="$(VersionLauncher)" />
+    <AssemblyMetadata Include="VersionAndroid" Value="$(VersionAndroid)" />
   </ItemGroup>
 
   <PropertyGroup>

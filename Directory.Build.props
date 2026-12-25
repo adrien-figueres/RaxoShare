@@ -1,8 +1,12 @@
 <Project>
-  <!-- Version unique du serveur, du launcher, des installateurs et de l'app Android. -->
-  <!-- Ici sans zéros devant : 1.0.1 s'affiche 01.000.01. Build de 1 à 99. Limites : 99.255.99 (Windows Installer refuse une mineure au-delà de 255). -->
+  <!-- Trois numéros indépendants. VersionBackoffice : le serveur, son backoffice, ses installateurs et la release GitHub. -->
+  <!-- Ici sans zéros devant : 1.0.1 s'affiche 1.000.01. Build de 1 à 99. Limites : 9.255.99 (Windows Installer refuse une mineure au-delà de 255). -->
   <PropertyGroup>
-    <Version>1.0.1</Version>
+    <VersionBackoffice>1.0.2</VersionBackoffice>
+    <VersionLauncher>1.0.2</VersionLauncher>
+    <VersionAndroid>1.0.2</VersionAndroid>
+    <!-- Valeur d'origine de chaque projet ; celui du launcher la remplace. -->
+    <Version>$(VersionBackoffice)</Version>
     <Company>RaxoShare</Company>
   </PropertyGroup>
 </Project>

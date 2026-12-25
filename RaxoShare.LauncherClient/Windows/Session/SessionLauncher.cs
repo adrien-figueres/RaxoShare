@@ -24,7 +24,15 @@ public sealed class SessionLauncher : IDisposable
     public AgentDistant Agent { get; }
     public LanceurEmulateurs Tools { get; }
     public PartageReglages Sharing { get; }
+    public GestionnaireEnvoisRecus Deployments { get; }
     public LedBlinky Led { get; }
+
+    /// <summary>
+    /// Boutiques liées sur ce PC. Commun à toutes les sessions : ces comptes ne dépendent ni du serveur ni du compte RaxoShare.
+    /// </summary>
+    public static GestionnaireBibliotheques Libraries { get; } =
+        new(Path.Combine(Program.DataDir, "bibliotheques.dat"), Path.Combine(Program.DataDir, "bibliotheques"));
+
     public InfosServeur? Info { get; private set; }
     public ProfilConnecte? Me { get; private set; }
     public Catalogue? Catalog { get; private set; }
@@ -41,6 +49,9 @@ public sealed class SessionLauncher : IDisposable
     public event Action<string>? Notice;
     public event Action? Revoked;
 
+    /// <summary>Le serveur a changé le plein écran : à appliquer à la fenêtre.</summary>
+    public event Action<bool>? FullscreenChanged;
+
     /// <summary>Quelque chose de neuf à annoncer, et que l'utilisateur n'a pas refusé dans les réglages.</summary>
     public event Action<Nouveaute>? Arrived;
 
@@ -54,6 +65,7 @@ public sealed class SessionLauncher : IDisposable
         Settings = reglages;
         Server = new(new Uri(reglages.Server), reglages.Fingerprint, reglages.Token);
         Games = new(Server, reglages.Paths);
+        _ = Games.MakeEmulatorsPortableAsync();
         Agent = new(Server, Games);
         Tools = new(Server, reglages.Folder);
         Sharing = new(Server, Games, Path.Combine(Program.DataDir, "reglages-envoyes.json"));
@@ -61,6 +73,17 @@ public sealed class SessionLauncher : IDisposable
         Led = new(Path.Combine(Program.DataDir, "ledblinky.json"), message =>
             SurFilPrincipal(() => Notice?.Invoke(message))
         );
+
+        Deployments = new(Server, Games, Path.Combine(Program.DataDir, "envois.json"))
+        {
+            AcceptAll = () => Settings.AcceptDeployments,
+            ApplySettings = reglagesRecus =>
+                Dispatcher.UIThread.InvokeAsync(() => AppliquerReglagesAsync(reglagesRecus)),
+        };
+
+        Deployments.Changed += () => SurFilPrincipal(() => Changed?.Invoke());
+        Deployments.Arrived += envoi => SurFilPrincipal(() => AnnoncerEnvoi(envoi));
+        Agent.DeploymentAnnounced += () => SurFilPrincipal(RecevoirEnvois);
 
         Games.Changed += () =>
             SurFilPrincipal(() =>
@@ -159,8 +182,19 @@ public sealed class SessionLauncher : IDisposable
 
     public bool UpdateAvailable =>
         Info is { HasInstaller: true } infos
-        && Version.TryParse(infos.Version, out var numero)
+        && Version.TryParse(infos.LauncherVersion, out var numero)
         && numero > new Version(typeof(SessionLauncher).Assembly.GetName().Version!.ToString(3));
+
+    string? _versionReportee;
+
+    /// <summary>Bandeau en haut de l'écran : affiché jusqu'à « Plus tard », puis au prochain démarrage.</summary>
+    public bool ShowUpdateBanner => Online && UpdateAvailable && _versionReportee != Info!.LauncherVersion;
+
+    public void PostponeUpdate()
+    {
+        _versionReportee = Info?.LauncherVersion;
+        Changed?.Invoke();
+    }
 
     /// <summary>Rien ne serait interrompu : ni partie, ni installation.</summary>
     public bool Idle =>
@@ -172,7 +206,7 @@ public sealed class SessionLauncher : IDisposable
 
     void ProposerMiseAJour()
     {
-        if (UpdateAvailable && Settings.AutoUpdate && Settings.AutoUpdateTried != Info!.Version && Idle)
+        if (UpdateAvailable && Settings.AutoUpdate && Settings.AutoUpdateTried != Info!.LauncherVersion && Idle)
         {
             AutoUpdateReady?.Invoke();
         }
@@ -226,6 +260,7 @@ public sealed class SessionLauncher : IDisposable
 
             if (tic % 60 == 1)
             {
+                RecevoirEnvois();
                 ProposerMiseAJour();
                 await EnvoyerReglagesAsync();
             }
@@ -253,6 +288,68 @@ public sealed class SessionLauncher : IDisposable
         {
             Notify("Réglages envoyés au serveur : " + string.Join(", ", envoyes.Select(emulateur => emulateur.Title)));
         }
+    }
+
+    // ---------- envois du backoffice ----------
+    /// <summary>Sans attendre la fin : un gros logiciel ne doit pas bloquer l'actualisation des pages.</summary>
+    async void RecevoirEnvois()
+    {
+        try
+        {
+            await Deployments.SynchronizeAsync(_arret.Token);
+        }
+        catch (Exception)
+        {
+            // Hors ligne, serveur trop ancien ou disque plein : nouvel essai au prochain passage.
+        }
+    }
+
+    async Task AppliquerReglagesAsync(ReglagesEnvoi reglages)
+    {
+        var suivants = Settings with
+        {
+            Sound = reglages.Sound ?? Settings.Sound,
+            Fullscreen = reglages.Fullscreen ?? Settings.Fullscreen,
+            AutoUpdate = reglages.AutoUpdate ?? Settings.AutoUpdate,
+        };
+
+        Save(suivants);
+
+        if (reglages.Fullscreen is { } pleinEcran)
+        {
+            FullscreenChanged?.Invoke(pleinEcran);
+        }
+
+        if (reglages.Theme is { } theme)
+        {
+            Me ??= await Server.MeAsync();
+            await SetThemeAsync(theme);
+        }
+    }
+
+    void AnnoncerEnvoi(EnvoiLocal envoi)
+    {
+        var texte = "Reçu du serveur.";
+        var echec = envoi.State == EtatsEnvoi.Failed;
+
+        if (echec)
+        {
+            texte = "La réception a échoué. " + envoi.Error;
+        }
+        else if (envoi.State == EtatsEnvoi.Waiting)
+        {
+            texte = "Le serveur vous propose cet envoi : à vous de l'accepter.";
+        }
+        else if (envoi.Kind == TypesEnvoi.Software)
+        {
+            texte = "Ce logiciel est prêt. Lancez-le depuis « Reçus du serveur ».";
+        }
+        else if (envoi.Kind == TypesEnvoi.Settings)
+        {
+            texte = "Les réglages envoyés par le serveur sont appliqués.";
+        }
+
+        Annoncer([new(TypesNouveaute.Deployment, envoi.Title, texte, envoi.Id, Failed: echec)]);
     }
 
     // ---------- nouveautés ----------
@@ -284,7 +381,7 @@ public sealed class SessionLauncher : IDisposable
 
         if (UpdateAvailable)
         {
-            Annoncer(_veille.Update(Info!.Version));
+            Annoncer(_veille.Update(Info!.LauncherVersion));
         }
 
         if (moi.Forums && tic % 30 == 1)
@@ -416,6 +513,10 @@ public sealed class SessionLauncher : IDisposable
         Charger($"share/{partage}/{chemin}/{horodatage}/{largeur}", largeur, () =>
             Server.ShareThumbAsync(partage, chemin, largeur)
         );
+
+    /// <summary>Jaquette d'un jeu de boutique, téléchargée directement et jamais par le serveur.</summary>
+    public Task<Bitmap?> StoreCover(JeuExterne jeu) =>
+        Charger($"boutique/{jeu.Key}", 420, () => Libraries.CoverAsync(jeu));
 
     /// <summary>Image d'un bloc, à l'adresse donnée par le serveur.</summary>
     public Task<Bitmap?> Picture(string adresse, int largeur) =>
@@ -563,6 +664,7 @@ public sealed class SessionLauncher : IDisposable
         _toucheCapture?.Dispose();
         Led.Dispose();
         Agent.Dispose();
+        Deployments.Dispose();
         Games.Dispose();
         Server.Dispose();
     }

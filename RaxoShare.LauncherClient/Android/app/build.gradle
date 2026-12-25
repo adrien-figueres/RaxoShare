@@ -1,7 +1,7 @@
 plugins { id 'com.android.application' version '8.13.2' }
 
-// Version commune à tout RaxoShare.
-def v = (file('../../../Directory.Build.props').text =~ /<Version>(\d+)\.(\d+)\.(\d+)</)[0]
+// Version propre à l'app Android.
+def v = (file('../../../Directory.Build.props').text =~ /<VersionAndroid>(\d+)\.(\d+)\.(\d+)</)[0]
 // Clé de signature, hors du dépôt : Android n'accepte une mise à jour que signée avec la même clé.
 def keys = new Properties()
 def keyFile = file('../../../signature/android.properties')
@@ -14,7 +14,7 @@ android {
         applicationId 'fr.raxoshare.app'
         minSdk 29 // premier Android avec TLS 1.3
         targetSdk 36
-        versionName String.format("%02d.%03d.%02d", v[1].toInteger(), v[2].toInteger(), v[3].toInteger())
+        versionName String.format("%d.%03d.%02d", v[1].toInteger(), v[2].toInteger(), v[3].toInteger())
         versionCode v[1].toInteger() * 1000000 + v[2].toInteger() * 1000 + v[3].toInteger()
     }
     signingConfigs {

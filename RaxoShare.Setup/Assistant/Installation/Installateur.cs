@@ -1,16 +1,14 @@
 using System.Diagnostics;
 using System.Net;
 using System.Net.Sockets;
-using System.Reflection;
-using System.Runtime.InteropServices;
 using System.Security.AccessControl;
-using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
 using Microsoft.Win32;
 using RaxoShare.Commun;
 using RaxoShare.Network.Client;
+using RaxoShare.Setup.Interface;
 
 namespace RaxoShare.Setup;
 
@@ -316,39 +314,6 @@ public sealed partial class Installateur(ChoixInstallation choix)
         return processus.ExitCode;
     }
 
-    [DllImport("msi.dll", CharSet = CharSet.Unicode)]
-    static extern uint MsiOpenPackageExW(string chemin, uint options, out uint produit);
-
-    [DllImport("msi.dll", CharSet = CharSet.Unicode)]
-    static extern uint MsiGetProductPropertyW(uint produit, string nom, StringBuilder valeur, ref uint longueur);
-
-    [DllImport("msi.dll", CharSet = CharSet.Unicode)]
-    static extern int MsiQueryProductStateW(string code);
-
-    [DllImport("msi.dll")]
-    static extern uint MsiCloseHandle(uint poignee);
-
-    /// <summary>Vrai si cette version exacte est déjà installée : il faut alors demander une réinstallation.</summary>
-    static bool MemePaquet(string paquetMsi)
-    {
-        if (MsiOpenPackageExW(paquetMsi, 1, out var paquet) != 0)
-        {
-            return false;
-        }
-
-        try
-        {
-            var code = new StringBuilder(64);
-            uint numero = 64;
-            return MsiGetProductPropertyW(paquet, "ProductCode", code, ref numero) == 0
-                && MsiQueryProductStateW(code.ToString()) == 5;
-        }
-        finally
-        {
-            MsiCloseHandle(paquet);
-        }
-    }
-
     void InstallerPaquet()
     {
         // Dossier réservé aux administrateurs : personne ne peut remplacer le .msi avant son lancement.
@@ -368,57 +333,20 @@ public sealed partial class Installateur(ChoixInstallation choix)
 
         try
         {
-            var paquetMsi = Path.Combine(temporaire.FullName, "serveur.msi");
-
-            using (
-                var entree = Assembly.GetExecutingAssembly().GetManifestResourceStream("serveur.msi")
-                    ?? throw new InvalidOperationException(
-                        "Cet installateur est incomplet. Reconstruisez-le avec Construire.ps1."
-                    )
-            )
-            {
-                using (var sortie = File.Create(paquetMsi))
-                {
-                    entree.CopyTo(sortie);
-                }
-            }
-
-            // Chaîne unique : msiexec attend NOM="valeur", que la mise entre guillemets automatique casserait.
-            var args =
-                $"/i \"{paquetMsi}\" /qn /norestart PORT={choix.Port} TLS12={(choix.Tls12 ? 1 : 0)} /l*v \"{journal}\"";
+            var paquetMsi = PaquetMsi.Extraire("serveur.msi", temporaire.FullName);
+            var options = $"PORT={choix.Port} TLS12={(choix.Tls12 ? 1 : 0)}";
 
             if (!choix.Installed)
             {
-                args += $" LIBRARY=\"{RacineBibliotheque.TrimEnd('\\')}\\\\\"";
+                options += $" LIBRARY=\"{RacineBibliotheque.TrimEnd('\\')}\\\\\"";
             }
 
-            if (MemePaquet(paquetMsi))
-            {
-                args += " REINSTALL=ALL REINSTALLMODE=amus";
-            }
-
-            using var processus = Process.Start(
-                new ProcessStartInfo(Path.Combine(Environment.SystemDirectory, "msiexec.exe"), args)
-                {
-                    UseShellExecute = false,
-                }
-            )!;
-
-            processus.WaitForExit();
-
-            if (processus.ExitCode is not (0 or 3010))
-            {
-                throw new InvalidOperationException(
-                    processus.ExitCode switch
-                    {
-                        1618 => "Une autre installation est en cours sur ce PC. Attendez sa fin, puis réessayez.",
-                        1638 =>
-                            "Une autre version du serveur est déjà installée. Désinstallez-la depuis les paramètres de Windows : vos données sont conservées.",
-                        _ =>
-                            $"Windows a refusé l'installation (code {processus.ExitCode}). Le détail est dans {journal}",
-                    }
-                );
-            }
+            PaquetMsi.Installer(
+                paquetMsi,
+                options,
+                journal,
+                "Une autre version du serveur est déjà installée. Désinstallez-la depuis les paramètres de Windows : vos données sont conservées."
+            );
         }
         finally
         {

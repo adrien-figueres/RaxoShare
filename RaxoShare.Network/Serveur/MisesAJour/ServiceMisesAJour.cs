@@ -29,7 +29,8 @@ public sealed class ServiceMisesAJour(
 
     bool EstDisponible => _suivi.Latest is not null && _suivi.Latest > version;
 
-    bool EstEnCours => _suivi.Requested is not null;
+    /// <summary>Faux dès que le serveur a redémarré dans la version demandée, avant même le ménage de Follow.</summary>
+    bool EstEnCours => _suivi.Requested is not null && _suivi.Requested > version;
 
     // ---------- état ----------
     public EtatMiseAJour Status
@@ -39,6 +40,8 @@ public sealed class ServiceMisesAJour(
             string? disponible = null;
             string? page = null;
             var etape = "";
+            int? avancement = null;
+            CompteRenduInstallation compteRendu;
 
             lock (_verrou)
             {
@@ -50,7 +53,14 @@ public sealed class ServiceMisesAJour(
 
                 if (EstEnCours)
                 {
-                    etape = lanceur.Read().Step;
+                    compteRendu = lanceur.Read();
+
+                    // Un compte rendu plus ancien que la demande parle de l'installation précédente.
+                    if (compteRendu.Written > _suivi.RequestedAt)
+                    {
+                        etape = compteRendu.Step;
+                        avancement = compteRendu.Progress;
+                    }
                 }
 
                 return new EtatMiseAJour(
@@ -63,7 +73,8 @@ public sealed class ServiceMisesAJour(
                     lanceur.Available,
                     EstEnCours,
                     etape,
-                    _suivi.InstallError ?? _suivi.CheckError
+                    _suivi.InstallError ?? _suivi.CheckError,
+                    avancement
                 );
             }
         }
@@ -216,9 +227,6 @@ public sealed class ServiceMisesAJour(
     /// <summary>Regarde ce qu'est devenue l'installation demandée.</summary>
     public void Follow()
     {
-        CompteRenduInstallation compteRendu;
-        string? echec = null;
-
         lock (_verrou)
         {
             if (_suivi.Requested is null || _suivi.RequestedAt is null)
@@ -231,6 +239,26 @@ public sealed class ServiceMisesAJour(
                 Noter(suivi => suivi with { Requested = null, RequestedAt = null, Attempts = 0, InstallError = null });
                 journal.LogInformation("RaxoShare est à jour : {Version}", VersionRaxo.Format(version));
                 Nettoyer();
+                return;
+            }
+
+            DetectFailure();
+        }
+    }
+
+    /// <summary>
+    /// Retient l'échec de l'installation en cours, s'il y en a un. Sans effet sur le service d'installation : le
+    /// backoffice peut l'appeler à chaque lecture pour montrer l'échec aussitôt.
+    /// </summary>
+    public void DetectFailure()
+    {
+        CompteRenduInstallation compteRendu;
+        string? echec = null;
+
+        lock (_verrou)
+        {
+            if (!EstEnCours)
+            {
                 return;
             }
 

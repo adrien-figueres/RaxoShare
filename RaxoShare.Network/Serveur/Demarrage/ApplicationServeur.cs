@@ -10,7 +10,17 @@ public static class ApplicationServeur
 {
     public static readonly string Version = VersionRaxo.Of(typeof(ApplicationServeur).Assembly);
 
-    /// <summary>Le même numéro, à comparer aux versions publiées.</summary>
+    static readonly string VersionLauncher = VersionRaxo.OfMetadata(
+        typeof(ApplicationServeur).Assembly,
+        "VersionLauncher"
+    );
+
+    static readonly string VersionAndroid = VersionRaxo.OfMetadata(
+        typeof(ApplicationServeur).Assembly,
+        "VersionAndroid"
+    );
+
+    /// <summary>Le même numéro que Version, à comparer aux versions publiées.</summary>
     public static readonly Version Numero = System.Version.Parse(Version);
 
     const string Cookie = "__Host-raxo";
@@ -44,8 +54,8 @@ public static class ApplicationServeur
         var tls12 = config.Network.Tls12;
         var publications = configuration["RAXO_RELEASES"] ?? "/releases";
         string installateur = Path.Combine(publications, "RaxoShare-Launcher.msi");
+        string assistant = Path.Combine(publications, "RaxoShare-Launcher-Setup.exe");
         string apk = Path.Combine(publications, "RaxoShare.apk");
-        string passerelle = Path.Combine(publications, "RaxoShare-Setup.exe");
 
         var certificat = CertificatsServeur.Load(
             donnees,
@@ -89,7 +99,14 @@ public static class ApplicationServeur
             services.GetRequiredService<ILogger<GestionnaireEmulateurs>>()
         ));
 
+        constructeur.Services.AddSingleton(services => new CatalogueEmulateurs(
+            config,
+            donnees,
+            services.GetRequiredService<ILogger<CatalogueEmulateurs>>()
+        ));
+
         constructeur.Services.AddSingleton(_ => new DepotReglagesEmulateurs(donnees));
+        constructeur.Services.AddSingleton<ReglagesBibliotheque>();
         constructeur.Services.AddSingleton(_ => new ServiceRetroAchievements(donnees));
 
         constructeur.Services.AddSingleton(services => new ServiceVisuels(
@@ -102,6 +119,11 @@ public static class ApplicationServeur
 
         constructeur.Services.AddSingleton(new DepotMembres(donnees, config));
         constructeur.Services.AddSingleton(new FichierSecrets(donnees));
+
+        constructeur.Services.AddSingleton(services => new GestionnaireEnvois(
+            donnees,
+            services.GetRequiredService<DepotMembres>()
+        ));
 
         constructeur.Services.AddSingleton(services => new ServiceVitrine(
             donnees,
@@ -294,7 +316,9 @@ public static class ApplicationServeur
                 File.Exists(installateur),
                 depot.AllowGuests && InviteAccepte(contexte),
                 File.Exists(apk),
-                config.Current.Welcome
+                config.Current.Welcome,
+                VersionLauncher,
+                VersionAndroid
             )
         );
 
@@ -308,10 +332,19 @@ public static class ApplicationServeur
             return Refus("Installateur non publié sur ce serveur.", 404);
         }
 
+        // Le site propose l'assistant. Les launchers installés se mettent à jour, sans question, avec le .msi.
+        app.MapGet("/download/launcher", () =>
+        {
+            if (File.Exists(assistant))
+            {
+                return Telecharger(assistant, "application/vnd.microsoft.portable-executable");
+            }
+
+            return Telecharger(installateur, "application/x-msi");
+        });
+
         app.MapGet("/download/launcher.msi", () => Telecharger(installateur, "application/x-msi"));
         app.MapGet("/download/android", () => Telecharger(apk, "application/vnd.android.package-archive"));
-        // Les launchers 0.4 et antérieurs attendent ici un .exe : il contient le .msi et le lance.
-        app.MapGet("/download/launcher", () => Telecharger(passerelle, "application/octet-stream"));
 
         // Launcher : le jeton est renvoyé. Navigateur : cookie HttpOnly, que le JavaScript ne voit jamais.
         static IResult Ouvrir(ReponseConnexion reponse, HttpContext contexte)
@@ -450,8 +483,9 @@ public static class ApplicationServeur
 
         // Réglages partagés : publiés par un administrateur, posés par les launchers à l'installation d'un jeu.
         var reglagesEmulateurs = app.Services.GetRequiredService<DepotReglagesEmulateurs>();
+        var reglagesDistribues = app.Services.GetRequiredService<ReglagesBibliotheque>();
 
-        api.MapGet("/emulator-settings", () => reglagesEmulateurs.List());
+        api.MapGet("/emulator-settings", () => reglagesDistribues.List());
 
         api.MapGet("/emulator-settings/{id}", (string id, HttpContext contexte) =>
         {
@@ -459,7 +493,7 @@ public static class ApplicationServeur
 
             if (
                 bibliothequeCourante.Get().Emulators.ContainsKey(id)
-                && reglagesEmulateurs.Get(id) is { } reglages
+                && reglagesDistribues.Get(id) is { } reglages
             )
             {
                 return Results.Ok(reglages);
@@ -899,6 +933,8 @@ public static class ApplicationServeur
 
         RoutesRepertoires.Map(api, app.Services, Me);
         RoutesServices.Map(api, app.Services, Me);
+        RoutesEmulateurs.Map(api, app.Services, Me);
+        RoutesEnvois.Map(api, app.Services, Me);
         RoutesJeuxPc.Map(api, app.Services, Me);
         RoutesContenu.Map(api, app.Services, Me);
         RoutesVitrine.Map(api, app.Services, Me);

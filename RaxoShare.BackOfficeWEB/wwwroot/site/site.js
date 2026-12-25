@@ -9,9 +9,14 @@ fetch('/api/info')
         at('dl').hidden = !i.hasInstaller;
         at('apk').hidden = !i.hasAndroid;
 
+        if (i.hasAndroid)
+        {
+            at('apk').title = `Version ${i.androidVersion}`;
+        }
+
         if (i.hasInstaller)
         {
-            at('version').textContent = `Version ${i.version}, pour Windows 11.`;
+            at('version').textContent = `Launcher ${i.launcherVersion}, pour Windows 11.`;
         }
         else
         {

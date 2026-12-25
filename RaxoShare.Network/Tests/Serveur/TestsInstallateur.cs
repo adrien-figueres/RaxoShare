@@ -1,4 +1,5 @@
 using System.Net;
+using RaxoShare.Commun;
 using RaxoShare.Network.Client;
 using RaxoShare.Network.Serveur;
 
@@ -28,8 +29,57 @@ public class TestsInstallateur(ServeurEssai essai) : IClassFixture<ServeurEssai>
         File.WriteAllText(Path.Combine(essai.Dir, "RaxoShare.apk"), "apk");
         var infos = await serveur.InfoAsync();
         Assert.True(infos is { HasInstaller: true, HasAndroid: true });
-        await serveur.DownloadInstallerAsync(Path.Combine(essai.Dir, "recu.msi"));
+        var avancement = new AvancementNote();
+        await serveur.DownloadInstallerAsync(Path.Combine(essai.Dir, "recu.msi"), avancement);
+        Assert.Equal(new AvancementTelechargement(3, 3), avancement.Dernier);
         Assert.Equal("msi", File.ReadAllText(Path.Combine(essai.Dir, "recu.msi")));
+
+        // Le site propose l'assistant dès qu'il est publié, sinon le .msi.
+        using var site = new HttpClient(
+            new HttpClientHandler { ServerCertificateCustomValidationCallback = (_, _, _, _) => true }
+        )
+        {
+            BaseAddress = essai.Address,
+        };
+
+        Assert.Equal("msi", await site.GetStringAsync("/download/launcher"));
+        File.WriteAllText(Path.Combine(essai.Dir, "RaxoShare-Launcher-Setup.exe"), "exe");
+        Assert.Equal("exe", await site.GetStringAsync("/download/launcher"));
+        Assert.Equal("msi", await site.GetStringAsync("/download/launcher.msi"));
+    }
+
+    sealed class AvancementNote : IProgress<AvancementTelechargement>
+    {
+        public AvancementTelechargement? Dernier { get; private set; }
+
+        public void Report(AvancementTelechargement valeur)
+        {
+            Dernier = valeur;
+        }
+    }
+
+    [Fact]
+    public async Task Each_program_has_its_own_version()
+    {
+        using var serveur = new ConnexionServeur(essai.Address, essai.Fingerprint, null);
+        var proprietes = System.Xml.Linq.XDocument.Load(FichierVersions()).Root!.Element("PropertyGroup")!;
+        var infos = await serveur.InfoAsync();
+
+        Assert.Equal(Affichee(proprietes, "VersionBackoffice"), infos.Version);
+        Assert.Equal(Affichee(proprietes, "VersionLauncher"), infos.LauncherVersion);
+        Assert.Equal(Affichee(proprietes, "VersionAndroid"), infos.AndroidVersion);
+    }
+
+    static string Affichee(System.Xml.Linq.XElement proprietes, string nom)
+    {
+        return VersionRaxo.Format(Version.Parse(proprietes.Element(nom)!.Value));
+    }
+
+    static string FichierVersions([System.Runtime.CompilerServices.CallerFilePath] string fichierTest = "")
+    {
+        var racine = Path.GetFullPath(Path.Combine(Path.GetDirectoryName(fichierTest)!, "..", "..", ".."));
+
+        return Path.Combine(racine, "Directory.Build.props");
     }
 
     [Fact]

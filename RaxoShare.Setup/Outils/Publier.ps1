@@ -1,18 +1,25 @@
 ﻿# Construit, vérifie et publie une version de RaxoShare sur GitHub. Appelé par build.cmd, à la racine.
 #
-#   build.cmd                 build suivant (01.000.01 devient 01.000.02, et 01.000.99 devient 01.001.01)
-#   build.cmd mineure         mineure suivante (01.000.05 devient 01.001.01)
-#   build.cmd majeure         majeure suivante (01.004.05 devient 02.000.01)
+#   build.cmd                 build suivant (1.000.01 devient 1.000.02, et 1.000.99 devient 1.001.01)
+#   build.cmd mineure         mineure suivante (1.000.05 devient 1.001.01)
+#   build.cmd majeure         majeure suivante (1.004.05 devient 2.000.01)
 #   build.cmd 1.2.1           version précise, au moins égale à l'actuelle et jamais publiée
 #   build.cmd reprendre       termine une publication interrompue après le commit (réseau coupé…)
 #   build.cmd -Essai          construit et teste la version actuelle, sans rien publier
 #
-# La première version publiée est 01.000.01. Le build va de 01 à 99.
+# La première version publiée est 1.000.01, étiquetée v01.000.01 (ancien format). Le build va de 01 à 99.
+#
+# Ce numéro est celui du backoffice (le serveur) et de la release. Le launcher et l'app Android ont chacun le leur :
+# il passe au build suivant seulement si leur code a changé depuis la dernière release. Pour le choisir :
+#   -Launcher mineure         build, mineure, majeure ou une version précise
+#   -Android 1.2.1            de même pour l'app Android
 #
 # -Message "…" : texte du commit et de la release. -Oui : ne demande pas de confirmation.
 # Ne touche ni au serveur ni au launcher installés sur ce PC : c'est le rôle de Construire.ps1.
 param(
     [string]$Cible = 'build',
+    [string]$Launcher = 'auto',
+    [string]$Android = 'auto',
     [string]$Message = '',
     [switch]$Essai,
     [switch]$Oui
@@ -37,9 +44,23 @@ $fichiersVersion = @(
     "$racine\README.md"
 )
 
+# Code dont dépend chaque programme : un changement ici lui donne une nouvelle version.
+$sourcesLauncher = @(
+    'RaxoShare.Commun',
+    'RaxoShare.Network/Client',
+    'RaxoShare.LauncherClient/Windows',
+    'RaxoShare.Setup/AssistantLauncher',
+    'RaxoShare.Setup/Interface',
+    'RaxoShare.Setup/Paquets/Launcher',
+    'RaxoShare.Setup/Paquets/Images'
+)
+
+$sourcesAndroid = @('RaxoShare.LauncherClient/Android')
+
 # RaxoShare-Serveur.msi sert aux mises à jour automatiques des serveurs (ReleasesGitHub.cs) : ne pas le renommer.
 # Chemins relatifs à la racine : gh prend un « # », comme celui de « C# WPF », pour le début d'un libellé.
 $fichiersPublies = @(
+    'releases\RaxoShare-Launcher-Setup.exe',
     'releases\RaxoShare-Launcher.msi',
     'releases\RaxoShare-Serveur-Setup.exe',
     'releases\RaxoShare-Serveur.msi',
@@ -101,11 +122,6 @@ function Test-Tools
     # Échoue si le SDK demandé par global.json est absent.
     dotnet --version | Out-Null
     Assert-Success 'le SDK .NET demandé par global.json est absent'
-
-    Assert-Path @(
-        "$env:LOCALAPPDATA\Programs\Inno Setup 6\ISCC.exe",
-        "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
-    ) 'Inno Setup 6 est introuvable.'
 
     Assert-Path @("$env:ProgramFiles\Eclipse Adoptium\jdk-21*") 'Le JDK 21 (Eclipse Adoptium) est introuvable.'
     Assert-Path @($dossierAndroid) 'Le SDK Android est introuvable.'
@@ -181,15 +197,24 @@ function Test-Repository
     }
 }
 
-function Get-CurrentVersion
+function Get-CurrentVersion($nom)
 {
-    $texte = ([xml](Get-Content "$racine\Directory.Build.props" -Raw)).Project.PropertyGroup.Version
+    $texte = ([xml](Get-Content "$racine\Directory.Build.props" -Raw)).Project.PropertyGroup.$nom
     return [version]$texte
+}
+
+function Get-CurrentVersions
+{
+    return @{
+        Backoffice = Get-CurrentVersion 'VersionBackoffice'
+        Launcher = Get-CurrentVersion 'VersionLauncher'
+        Android = Get-CurrentVersion 'VersionAndroid'
+    }
 }
 
 function Format-Version([version]$version)
 {
-    return '{0:00}.{1:000}.{2:00}' -f $version.Major, $version.Minor, $version.Build
+    return '{0}.{1:000}.{2:00}' -f $version.Major, $version.Minor, $version.Build
 }
 
 function Get-NextMajor([version]$actuelle)
@@ -235,7 +260,7 @@ function Get-NextVersion([version]$actuelle, $cible)
         {
             $suivante = Get-NextMajor $actuelle
         }
-        '^\d{1,2}\.\d{1,3}\.\d{1,2}$'
+        '^\d\.\d{1,3}\.\d{1,2}$'
         {
             $suivante = [version]$cible
         }
@@ -255,18 +280,65 @@ function Get-NextVersion([version]$actuelle, $cible)
         throw "La version $suivante est plus ancienne que l'actuelle ($actuelle)."
     }
 
-    if ($suivante.Major -gt 99 -or $suivante.Minor -gt $mineureMaximale -or $suivante.Build -lt 1 -or $suivante.Build -gt $buildMaximal)
+    if ($suivante.Major -gt 9 -or $suivante.Minor -gt $mineureMaximale -or $suivante.Build -lt 1 -or $suivante.Build -gt $buildMaximal)
     {
-        throw "Version $suivante refusée : 99.255.99 au plus, avec un build de 1 à 99."
+        throw "Version $suivante refusée : 9.255.99 au plus, avec un build de 1 à 99."
     }
 
     return $suivante
+}
+
+# Vrai si ces dossiers ont changé depuis la dernière release, fichiers pas encore dans un commit compris.
+function Test-Changed($sources)
+{
+    $etiquette = git tag --list 'v*' --sort=-version:refname | Select-Object -First 1
+    $modifies = @()
+    $nouveaux = @()
+
+    if (-not $etiquette)
+    {
+        return $false
+    }
+
+    $modifies = @(git diff --name-only $etiquette -- $sources)
+    Assert-Success "comparaison avec $etiquette"
+
+    $nouveaux = @(git ls-files --others --exclude-standard -- $sources)
+    Assert-Success 'recherche des nouveaux fichiers'
+
+    return ($modifies.Count + $nouveaux.Count) -gt 0
+}
+
+function Get-ProgramVersion([version]$actuelle, $choix, $sources)
+{
+    if ($choix -ne 'auto')
+    {
+        return Get-NextVersion $actuelle $choix
+    }
+
+    if (Test-Changed $sources)
+    {
+        return Get-NextBuild $actuelle
+    }
+
+    return $actuelle
+}
+
+function Format-Versions($versions)
+{
+    return "backoffice $(Format-Version $versions.Backoffice), launcher $(Format-Version $versions.Launcher), app Android $(Format-Version $versions.Android)"
 }
 
 function Test-Tag($etiquette)
 {
     $trouvee = git tag --list $etiquette
     return [bool]$trouvee
+}
+
+# La première release est étiquetée à l'ancien format, avec un zéro de plus : v01.000.01.
+function Test-OldTag($affichee)
+{
+    return Test-Tag "v0$affichee"
 }
 
 function Edit-VersionFile($fichier, $motif, $remplacement)
@@ -282,11 +354,13 @@ function Edit-VersionFile($fichier, $motif, $remplacement)
     [IO.File]::WriteAllText($fichier, $contenu, $encodage)
 }
 
-function Set-Version([version]$version)
+function Set-Versions($versions)
 {
-    $affichee = Format-Version $version
+    $affichee = Format-Version $versions.Backoffice
 
-    Edit-VersionFile $fichiersVersion[0] '<Version>[\d.]+</Version>' "<Version>$version</Version>"
+    Edit-VersionFile $fichiersVersion[0] '<VersionBackoffice>[\d.]+</VersionBackoffice>' "<VersionBackoffice>$($versions.Backoffice)</VersionBackoffice>"
+    Edit-VersionFile $fichiersVersion[0] '<VersionLauncher>[\d.]+</VersionLauncher>' "<VersionLauncher>$($versions.Launcher)</VersionLauncher>"
+    Edit-VersionFile $fichiersVersion[0] '<VersionAndroid>[\d.]+</VersionAndroid>' "<VersionAndroid>$($versions.Android)</VersionAndroid>"
     Edit-VersionFile $fichiersVersion[1] 'image: raxoshare:[\d.]+' "image: raxoshare:$affichee"
     Edit-VersionFile $fichiersVersion[2] 'badge/version-[\d.]+-' "badge/version-$affichee-"
     Edit-VersionFile $fichiersVersion[2] 'alt="Version [\d.]+"' "alt=`"Version $affichee`""
@@ -306,10 +380,20 @@ function Build-Everything
     & "$racine\Construire.ps1" -SansServeur -SansLauncher
 }
 
-function Test-BuiltFiles([version]$version)
+function Assert-ProgramVersion($programme, [version]$version)
 {
-    $programme = "$dossierReleases\launcher\RaxoShare.exe"
-    $versionConstruite = ''
+    $versionConstruite = ((Get-Item $programme).VersionInfo.ProductVersion -split '\+')[0]
+
+    if ($versionConstruite -ne "$version")
+    {
+        throw "$programme est en version $versionConstruite au lieu de $version."
+    }
+}
+
+function Test-BuiltFiles($versions)
+{
+    $descriptionAndroid = "$racine\RaxoShare.LauncherClient\Android\app\build\outputs\apk\release\output-metadata.json"
+    $versionAndroid = ''
 
     foreach ($fichier in $fichiersPublies)
     {
@@ -319,11 +403,15 @@ function Test-BuiltFiles([version]$version)
         }
     }
 
-    $versionConstruite = ((Get-Item $programme).VersionInfo.ProductVersion -split '\+')[0]
+    Assert-ProgramVersion "$dossierReleases\serveur\RaxoShare.Network.Serveur.exe" $versions.Backoffice
+    Assert-ProgramVersion "$dossierReleases\launcher\RaxoShare.exe" $versions.Launcher
+    Assert-ProgramVersion "$dossierReleases\RaxoShare-Launcher-Setup.exe" $versions.Launcher
 
-    if ($versionConstruite -ne "$version")
+    $versionAndroid = (Get-Content $descriptionAndroid -Raw | ConvertFrom-Json).elements[0].versionName
+
+    if ($versionAndroid -ne (Format-Version $versions.Android))
     {
-        throw "« releases » contient la version $versionConstruite au lieu de $version."
+        throw "L'app Android est en version $versionAndroid au lieu de $(Format-Version $versions.Android)."
     }
 }
 
@@ -344,11 +432,12 @@ function Add-Changes
     }
 }
 
-function Confirm-Publication($affichee)
+function Confirm-Publication($versions)
 {
     $reponse = ''
 
-    Write-Step "Prêt à publier RaxoShare $affichee sur $depot"
+    Write-Step "Prêt à publier RaxoShare $(Format-Version $versions.Backoffice) sur $depot"
+    Write-Host "Versions : $(Format-Versions $versions)"
     git -c core.quotepath=off diff --cached --stat
     Write-Host ''
 
@@ -438,8 +527,8 @@ function Publish-Version($affichee, $texte)
 
 function Resume-Publication
 {
-    $version = Get-CurrentVersion
-    $affichee = Format-Version $version
+    $versions = Get-CurrentVersions
+    $affichee = Format-Version $versions.Backoffice
     $modifications = git status --porcelain
     $texte = ''
 
@@ -448,12 +537,17 @@ function Resume-Publication
         throw "Rien à reprendre : des fichiers ne sont pas encore dans un commit. Lancez build.cmd sans « reprendre »."
     }
 
+    if (Test-OldTag $affichee)
+    {
+        throw "Rien à reprendre : la version $affichee est déjà publiée (v0$affichee)."
+    }
+
     if ((Test-Tag "v$affichee") -and (git rev-list -n 1 "v$affichee") -ne (git rev-parse HEAD))
     {
         throw "Rien à reprendre : l'étiquette v$affichee désigne un commit plus ancien."
     }
 
-    Test-BuiltFiles $version
+    Test-BuiltFiles $versions
     $texte = (git log -1 --format=%B) -join "`n"
     Publish-Version $affichee $texte
     Write-Host "RaxoShare $affichee est publié." -ForegroundColor Green
@@ -461,13 +555,18 @@ function Resume-Publication
 
 function Start-Publication
 {
-    $version = Get-NextVersion (Get-CurrentVersion) $Cible
-    $affichee = Format-Version $version
+    $actuelles = Get-CurrentVersions
+    $versions = @{
+        Backoffice = Get-NextVersion $actuelles.Backoffice $Cible
+        Launcher = Get-ProgramVersion $actuelles.Launcher $Launcher $sourcesLauncher
+        Android = Get-ProgramVersion $actuelles.Android $Android $sourcesAndroid
+    }
+    $affichee = Format-Version $versions.Backoffice
     $texte = $Message
     $sauvegardes = @{}
     $commitFait = $false
 
-    if (Test-Tag "v$affichee")
+    if ((Test-Tag "v$affichee") -or (Test-OldTag $affichee))
     {
         throw "La version $affichee existe déjà."
     }
@@ -485,11 +584,12 @@ function Start-Publication
     try
     {
         Write-Step "Version $affichee"
-        Set-Version $version
+        Write-Host "Versions : $(Format-Versions $versions)"
+        Set-Versions $versions
         Build-Everything
-        Test-BuiltFiles $version
+        Test-BuiltFiles $versions
         Add-Changes
-        Confirm-Publication $affichee
+        Confirm-Publication $versions
         New-Commit $texte
         $commitFait = $true
         Publish-Version $affichee $texte
@@ -527,8 +627,8 @@ if ($Essai)
     Write-Step 'Paquets NuGet'
     Test-Packages
     Build-Everything
-    Test-BuiltFiles (Get-CurrentVersion)
-    Write-Host "Essai réussi : version $(Format-Version (Get-CurrentVersion)), rien n'a été publié." -ForegroundColor Green
+    Test-BuiltFiles (Get-CurrentVersions)
+    Write-Host "Essai réussi : $(Format-Versions (Get-CurrentVersions)), rien n'a été publié." -ForegroundColor Green
     return
 }
 

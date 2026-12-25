@@ -43,4 +43,7 @@ public sealed record DonneesConfiguration
 
     /// <summary>Boîtiers des jeux PC montrés à plat plutôt qu'en 3D.</summary>
     public bool FlatGames { get; init; }
+
+    /// <summary>Sources d'émulateurs ajoutées à celles d'origine (SourcesOrigine).</summary>
+    public List<SourceEmulateur> EmulatorSources { get; init; } = [];
 }

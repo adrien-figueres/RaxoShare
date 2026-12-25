@@ -50,9 +50,15 @@ static class NotificationsWindows
             ToastNotificationManager.History.Clear(Application);
         });
 
-    public static void Show(Nouveaute nouveaute) =>
-        Essayer(() =>
+    /// <summary>Renvoie false si Windows ne peut pas l'afficher : panne, ou notifications désactivées.</summary>
+    public static bool Show(Nouveaute nouveaute)
+    {
+        bool autorisee = false;
+
+        bool envoyee = Essayer(() =>
         {
+            ToastNotifier afficheur = ToastNotificationManager.CreateToastNotifier(Application);
+
             var contenu = new XElement(
                 "toast",
                 new XElement(
@@ -86,8 +92,12 @@ static class NotificationsWindows
                 Gardees.Dequeue();
             }
 
-            ToastNotificationManager.CreateToastNotifier(Application).Show(notification);
+            afficheur.Show(notification);
+            autorisee = afficheur.Setting == NotificationSetting.Enabled;
         });
+
+        return envoyee && autorisee;
+    }
 
     /// <summary>Retire tout du centre de notifications : session fermée ou launcher quitté.</summary>
     public static void Clear() =>
@@ -101,15 +111,17 @@ static class NotificationsWindows
     static string Nettoyer(string texte) =>
         string.Concat(texte.Where(lettre => XmlConvert.IsXmlChar(lettre) || char.IsSurrogate(lettre)));
 
-    static void Essayer(Action action)
+    static bool Essayer(Action action)
     {
         try
         {
             action();
+            return true;
         }
         catch (Exception erreur)
         {
             Trace.WriteLine("Notification impossible : " + erreur);
+            return false;
         }
     }
 }

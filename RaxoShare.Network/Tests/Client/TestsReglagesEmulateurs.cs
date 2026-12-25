@@ -174,6 +174,8 @@ public sealed class TestsReglagesEmulateurs(ServeurEssai essai) : IClassFixture<
                 EmulatorSettings = Pc("b"),
             };
 
+            // Installé en mode portable : ses réglages sont à côté de lui.
+            var installe = Path.Combine(_dossier, "jeux", "Emulateurs", "Emu", "inis", "PCSX2.ini");
             jeux.Install("zip", "Jeu zip");
 
             for (var i = 0; i < 200 && !(jeux.IsInstalled("zip") && jeux.ActiveJob("zip") is null); i++)
@@ -182,12 +184,12 @@ public sealed class TestsReglagesEmulateurs(ServeurEssai essai) : IClassFixture<
             }
 
             Assert.True(jeux.IsInstalled("zip"));
-            Assert.Contains("Cross = SDL-0/A", File.ReadAllText(Reglage("b", "inis/PCSX2.ini")));
+            Assert.Contains("Cross = SDL-0/A", File.ReadAllText(installe));
 
             var emulateur = Assert.Single((await serveur.CatalogAsync()).Emulators);
-            File.WriteAllText(Reglage("b", "inis/PCSX2.ini"), "[Pad1]\nCross = Clavier\n");
+            File.WriteAllText(installe, "[Pad1]\nCross = Clavier\n");
             await jeux.TakeSettingsAsync(emulateur);
-            Assert.Contains("Cross = SDL-0/A", File.ReadAllText(Reglage("b", "inis/PCSX2.ini")));
+            Assert.Contains("Cross = SDL-0/A", File.ReadAllText(installe));
 
             // Envoi automatique depuis ce PC.
             var memoire = Path.Combine(_dossier, "envoyes.json");
@@ -198,7 +200,7 @@ public sealed class TestsReglagesEmulateurs(ServeurEssai essai) : IClassFixture<
                 string.Concat((await serveur.EmulatorSettingsAsync("e1"))!.Files.Select(fichier => fichier.Content));
 
             void Regler(string touche) =>
-                File.WriteAllText(Reglage("b", "inis/PCSX2.ini"), $"[Pad1]\nCross = {touche}\n");
+                File.WriteAllText(installe, $"[Pad1]\nCross = {touche}\n");
 
             Regler("Un");
             Assert.Equal(0, await Passer()); // peut-être encore en cours d'écriture

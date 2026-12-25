@@ -3,7 +3,7 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/version-01.000.01-ff7d55?style=flat-square" alt="Version 01.000.01">
+  <img src="https://img.shields.io/badge/version-1.000.02-ff7d55?style=flat-square" alt="Version 1.000.02">
   <img src="https://img.shields.io/badge/.NET-10-5a2740?style=flat-square&logo=dotnet&logoColor=white" alt=".NET 10">
   <img src="https://img.shields.io/badge/Launcher-Windows-5a2740?style=flat-square" alt="Launcher Windows">
   <img src="https://img.shields.io/badge/App-Android%2010+-5a2740?style=flat-square&logo=android&logoColor=white" alt="App Android 10 et plus">
@@ -18,9 +18,12 @@ RaxoShare transforme votre PC en serveur de jeux privé : votre bibliothèque re
 | | |
 |---|---|
 | 🎮 **Bibliothèque** | Jeux PC, rétro, DOS et arcade, installés en un clic |
+| 🕹️ **Émulateurs** | Plus de vingt émulateurs à télécharger depuis le backoffice, chacun chez son projet officiel |
+| 🔗 **Comptes de jeux** | Vos jeux Steam, GOG et Epic Games dans le launcher Windows, visibles de vous seul |
 | 🛍️ **Store** | Un accueil et un Store à composer soi-même dans l'éditeur |
 | 💬 **Communauté** | Profils, forums, messages privés et succès RetroAchievements |
 | 📁 **Partage** | Dossiers partagés façon NAS, avec des droits par rôle |
+| 📦 **Envois aux PC** | Logiciels déjà configurés, fichiers et réglages envoyés aux launchers depuis le backoffice, même aux PC éteints |
 | 🎨 **Thèmes** | Plusieurs ambiances et accueils pour le launcher |
 | 🔒 **Sécurité** | TLS 1.3, certificat Let's Encrypt et sauvegardes chiffrées |
 
@@ -38,7 +41,7 @@ flowchart LR
 
 **🪟 Windows** : lancez `RaxoShare-Serveur-Setup.exe` et suivez les étapes.
 
-Les nouvelles versions s'installent ensuite toutes seules, la nuit ; l'heure se règle dans le backoffice. Les launchers suivent la version du serveur.
+Les nouvelles versions s'installent ensuite toutes seules, la nuit ; l'heure se règle dans le backoffice. Les launchers et l'app Android, qui ont leurs propres versions, se mettent ensuite à jour depuis le serveur.
 
 **🐳 Docker** : créez un fichier `.env` à la racine du projet :
 

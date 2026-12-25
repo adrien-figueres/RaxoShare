@@ -39,7 +39,8 @@
 
     <Feature Id="Serveur" Title="Serveur RaxoShare" AllowAbsent="no">
       <Files Directory="APPDIR" Include="$(Publie)\**"><Exclude Files="$(Publie)\RaxoShare.Network.Serveur.exe" /><Exclude Files="$(Publie)\web.config" /></Files>
-      <!-- Proposés en téléchargement par le site du serveur. -->
+      <!-- Le .exe et l'app Android : proposés par le site du serveur. Le .msi : mise à jour des launchers déjà installés. -->
+      <Component Directory="RELEASESDIR"><File Source="$(Releases)\RaxoShare-Launcher-Setup.exe" /></Component>
       <Component Directory="RELEASESDIR"><File Source="$(Releases)\RaxoShare-Launcher.msi" /></Component>
       <Component Directory="RELEASESDIR"><File Source="$(Releases)\RaxoShare.apk" /></Component>
 

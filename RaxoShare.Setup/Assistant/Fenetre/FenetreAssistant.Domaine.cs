@@ -6,6 +6,7 @@ using Avalonia.Controls;
 using Avalonia.Layout;
 using Avalonia.Media;
 using RaxoShare.Commun;
+using static RaxoShare.Setup.Interface.Elements;
 
 namespace RaxoShare.Setup;
 

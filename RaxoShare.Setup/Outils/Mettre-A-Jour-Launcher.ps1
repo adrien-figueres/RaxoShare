@@ -2,7 +2,7 @@
 # Ne fait rien si le launcher n'est pas installé ici, ou si un jeu lancé par RaxoShare est en cours.
 $ErrorActionPreference = 'Stop'
 $root = Split-Path (Split-Path $PSScriptRoot)
-$version = ([xml](Get-Content "$root\Directory.Build.props" -Raw)).Project.PropertyGroup.Version
+$version = ([xml](Get-Content "$root\Directory.Build.props" -Raw)).Project.PropertyGroup.VersionLauncher
 $msi = "$root\releases\RaxoShare-Launcher.msi"
 $exe = "$env:LOCALAPPDATA\Programs\RaxoShare\RaxoShare.exe"
 $runKey = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run'

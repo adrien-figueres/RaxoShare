@@ -39,7 +39,7 @@ public sealed class TestsMisesAJour(ServeurEssai essai) : IClassFixture<ServeurE
 
     readonly string _donnees = Directory.CreateTempSubdirectory("raxo-maj-").FullName;
     readonly LanceurFictif _lanceur = new();
-    string _etiquette = "v01.000.02";
+    string _etiquette = "v1.000.02";
     string? _empreinte = "sha256:" + Convert.ToHexStringLower(SHA256.HashData(Paquet));
     string _nomFichier = ReleasesGitHub.NomPaquet;
     byte[] _envoi = Paquet;
@@ -101,7 +101,7 @@ public sealed class TestsMisesAJour(ServeurEssai essai) : IClassFixture<ServeurE
         var service = Service("1.0.1");
 
         await service.CheckAsync(default);
-        Assert.Equal("01.000.02", service.Status.Available);
+        Assert.Equal("1.000.02", service.Status.Available);
         Assert.True(service.Status.Next > DateTimeOffset.Now);
 
         service.Install();
@@ -117,6 +117,16 @@ public sealed class TestsMisesAJour(ServeurEssai essai) : IClassFixture<ServeurE
         Assert.Null(service.Status.Error);
         Assert.Equal(2, _lanceur.Demarrages);
         Assert.Null(SuiviMiseAJour.Load(_donnees).Requested);
+    }
+
+    [Fact]
+    public async Task L_etiquette_a_l_ancien_format_reste_lisible()
+    {
+        var service = Service("1.0.1");
+
+        _etiquette = "v01.000.02";
+        await service.CheckAsync(default);
+        Assert.Equal("1.000.02", service.Status.Available);
     }
 
     [Theory]
@@ -151,10 +161,39 @@ public sealed class TestsMisesAJour(ServeurEssai essai) : IClassFixture<ServeurE
         Assert.Null(service.Status.Next);
 
         // Une autre version repart de zéro.
-        _etiquette = "v01.000.03";
+        _etiquette = "v1.000.03";
         await service.CheckAsync(default);
         Assert.NotNull(service.Status.Next);
         Assert.Null(service.Status.Error);
+    }
+
+    [Fact]
+    public async Task L_avancement_et_l_echec_sont_visibles_aussitot()
+    {
+        var service = Service("1.0.1");
+        await service.CheckAsync(default);
+
+        // Reste d'une installation précédente : il ne doit pas passer pour l'avancement de celle-ci.
+        _lanceur.CompteRendu = new("Installation", "", DateTimeOffset.Now.AddMinutes(-5));
+        service.Install();
+        Assert.Equal("", service.Status.Step);
+
+        _lanceur.CompteRendu = new("Téléchargement", "", DateTimeOffset.Now.AddSeconds(1), 42);
+        service.DetectFailure();
+        Assert.True(service.Status.Running);
+        Assert.Equal("Téléchargement", service.Status.Step);
+        Assert.Equal(42, service.Status.Progress);
+
+        // Redémarré dans la nouvelle version, avant le ménage : plus rien n'est en cours.
+        Assert.False(Service("1.0.2").Status.Running);
+
+        _lanceur.CompteRendu = new("", "Disque plein.", DateTimeOffset.Now.AddSeconds(1));
+        service.DetectFailure();
+        Assert.False(service.Status.Running);
+        Assert.Equal("Disque plein.", service.Status.Error);
+
+        service.Install();
+        Assert.True(service.Status.Running);
     }
 
     [Fact]
@@ -215,7 +254,10 @@ public sealed class TestsMisesAJour(ServeurEssai essai) : IClassFixture<ServeurE
         using var releases = Releases();
         var version = await releases.LatestAsync(default);
 
-        await releases.DownloadAsync(version, destination, default);
+        var pourcentages = new List<int>();
+
+        await releases.DownloadAsync(version, destination, default, pourcentages.Add);
+        Assert.Equal(100, pourcentages[^1]);
         Assert.Equal(Paquet, File.ReadAllBytes(destination));
 
         _envoi = "paquet du pirate!"u8.ToArray();

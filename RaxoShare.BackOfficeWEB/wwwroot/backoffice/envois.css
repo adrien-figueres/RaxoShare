@@ -1,0 +1,39 @@
+/* Page Envois aux PC. Les lignes et panneaux viennent de backoffice.css, .choix-consoles de emulateurs.css. */
+.fichier-envoi {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    padding: 12px 18px;
+    border-radius: 18px;
+    background: rgb(0 0 0 / 0.26);
+}
+
+.fichier-envoi > div {
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+.fichier-envoi small {
+    display: block;
+    color: var(--mut);
+    font-size: 15px;
+}
+
+.fichier-envoi .btn {
+    flex: none;
+    min-height: 42px;
+    padding: 0 18px;
+    border-radius: 21px;
+    font-size: 15px;
+}
+
+.choix-consoles[hidden],
+.envoi[hidden] {
+    display: none;
+}
+
+.page > a.btn {
+    justify-self: start;
+    width: fit-content;
+}
